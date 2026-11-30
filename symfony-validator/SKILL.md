@@ -1,153 +1,75 @@
 ---
 name: symfony-validator
-description: Validate input with symfony/validator - constraint attributes, custom constraints, groups, programmatic validation. Use whenever a Symfony task involves validating user input, DTOs, entities, or request payloads.
+description: "Validate data with symfony/validator - constraint attributes, custom constraints and validators, groups and group sequences, #[ExtendsValidationFor]. Use whenever a Symfony task validates user input, DTOs, entities or payloads, instead of hand-rolled checks or respect/validation."
 ---
 
 # symfony/validator
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- Pass constraint options as named arguments. An options array
+  (`#[Assert\Length(['min' => 2])]`) throws, and so does a list of choices
+  as the first argument: `#[Assert\Choice(choices: ['a', 'b'])]`, not
+  `Choice(['a', 'b'])`. In YAML/XML mappings name the option of a list value
+  (`- Callback: { callback: [App\Foo, check] }`).
+- `#[Assert\Url]` requires a TLD by default; `requireTld: false` accepts
+  `http://localhost`.
+- Lesser-known built-ins: `WordCount`, `Week`, `Charset`, `MacAddress`,
+  `Yaml`, `Twig` (Twig bridge),
+  `Unique(fields: [...])`, `When` (expression or closure, with `otherwise:`),
+  `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
+  (`schemaPath:` for an XSD).
+- Relative date strings in comparison and `Range` constraints: see
+  symfony-clock. `#[UniqueEntity]`: see symfony-doctrine.
+- `#[MapRequestPayload]`/`#[MapQueryString]` validate the mapped DTO; see
+  symfony-serializer.
+- A class-level `#[Assert\GroupSequence]` cascades `#[Assert\Valid]` objects
+  only in the `Default` group: their constraints in the sequence groups never
+  run.
+- `#[Assert\Valid(groups: [...])]` validates the nested object in only those
+  groups, even when `Default` is validated too.
 
-## When to use
-
-You need to validate data — form input, API payloads, domain invariants.
-
-## Replaces
-
-- Hand-rolled `if (!… ) throw …` validation
-- `respect/validation`
-- Ad-hoc validation in controllers
-
-## Install
-
-```
-composer require symfony/validator
-```
-
-## Minimal example
+## Custom constraint
 
 ```php
-use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\Validator\Constraint;
 
-final class CreateUserDto
+#[\Attribute(\Attribute::TARGET_PROPERTY)]
+final class AllowedCountry extends Constraint
 {
     public function __construct(
-        #[Assert\NotBlank]
-        #[Assert\Length(min: 2, max: 100)]
-        public string $name,
-
-        #[Assert\NotBlank]
-        #[Assert\Email]
-        public string $email,
-
-        #[Assert\Range(min: 18, max: 120)]
-        public int $age,
-    ) {}
-}
-
-public function __construct(private ValidatorInterface $validator) {}
-
-$errors = $this->validator->validate($dto);
-if (count($errors) > 0) {
-    // ConstraintViolationListInterface
-}
-```
-
-## Common patterns
-
-### Validation groups
-
-```php
-final class User
-{
-    #[Assert\NotBlank(groups: ['registration'])]
-    #[Assert\Length(min: 8, groups: ['registration', 'password_change'])]
-    public string $password;
-}
-
-$errors = $this->validator->validate($user, groups: ['registration']);
-```
-
-### Class-level constraints (cross-field)
-
-```php
-use Symfony\Component\Validator\Constraints\Callback;
-use Symfony\Component\Validator\Context\ExecutionContextInterface;
-
-#[Assert\Callback('validateDates')]
-final class Booking
-{
-    public \DateTimeImmutable $start;
-    public \DateTimeImmutable $end;
-
-    public function validateDates(ExecutionContextInterface $context): void
-    {
-        if ($this->end <= $this->start) {
-            $context->buildViolation('End must be after start.')
-                ->atPath('end')
-                ->addViolation();
-        }
+        public array $countries,
+        public string $message = 'Country "{{ value }}" is not allowed.',
+        ?array $groups = null,
+        mixed $payload = null,
+    ) {
+        parent::__construct(null, $groups, $payload);
     }
 }
 ```
 
-### Nested objects / collections
+- Options are constructor properties; a required option is a constructor
+  argument without default.
+- The validator extends `ConstraintValidator` and implements `validate()`;
+  overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
+  call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.
+  A class implementing `ConstraintValidatorInterface` directly implements
+  `validateInContext($value, $constraint, $context)`.
+
+## Constraints for a class you can't edit
 
 ```php
-final class Order
-{
-    #[Assert\Valid]
-    public Address $shippingAddress;
+use Symfony\Component\Validator\Attribute\ExtendsValidationFor;
 
-    /** @var Item[] */
-    #[Assert\Valid]
-    #[Assert\Count(min: 1)]
-    public array $items;
+#[ExtendsValidationFor(Product::class)]
+abstract class ProductValidation
+{
+    #[Assert\Length(min: 10, groups: ['app'])]
+    public string $name = '';
 }
 ```
 
-### In controllers — combine with serializer
+The constraints are added to `Product` as if declared there. Every property and
+method must be declared on the target itself, not inherited (`MappingException`
+otherwise). The class is found by service autoconfiguration, so it must be in a
+path the service loader scans and does not exclude.
 
-Use `#[MapRequestPayload]` in controllers; Symfony deserialises and validates
-automatically:
-
-```php
-use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
-
-public function create(#[MapRequestPayload] CreateUserDto $dto): Response
-{
-    // $dto is validated; on failure, 422 is returned automatically
-}
-```
-
-### Custom constraint
-
-```php
-#[\Attribute]
-final class IsoCountryCode extends Constraint {}
-
-final class IsoCountryCodeValidator extends ConstraintValidator
-{
-    public function validate(mixed $value, Constraint $constraint): void
-    {
-        if (!\in_array($value, ['NL', 'BE', 'DE', 'FR'], true)) {
-            $this->context->buildViolation('Unsupported country.')->addViolation();
-        }
-    }
-}
-```
-
-## Gotchas
-
-- `count($errors) > 0` is the canonical "is invalid" check —
-  `ConstraintViolationList` is `Countable`, not boolean-cast.
-- Default group is `Default`. Adding constraints to a custom group removes
-  them from `Default`.
-- For collections of objects, both `#[Assert\Valid]` and the inner class's
-  constraints must be present.
-- `Assert\Type` doesn't coerce; pair with `Assert\NotNull` for strict checks.
-
-## Docs
-
-https://symfony.com/doc/7.4/validation.html
+https://symfony.com/doc/8.1/validation.html
