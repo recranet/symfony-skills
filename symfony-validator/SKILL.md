@@ -16,16 +16,28 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   `Yaml`, `Twig` (Twig bridge),
   `Unique(fields: [...])`, `When` (expression or closure, with `otherwise:`),
   `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
-  (`schemaPath:` for an XSD).
+  (`schemaPath:` for an XSD), `Audio` (like `Video`), `Cron` (needs
+  dragonmantank/cron-expression).
 - Relative date strings in comparison and `Range` constraints: see
-  symfony-clock. `#[UniqueEntity]`: see symfony-doctrine.
+  symfony-clock. `#[UniqueEntity]` and `#[EntityExists]`: see symfony-doctrine.
 - `#[MapRequestPayload]`/`#[MapQueryString]` validate the mapped DTO; see
   symfony-serializer.
 - A class-level `#[Assert\GroupSequence]` cascades `#[Assert\Valid]` objects
   only in the `Default` group: their constraints in the sequence groups never
-  run.
+  run, unless `cascadeCurrentGroup: true` (also on `GroupSequenceProvider`).
 - `#[Assert\Valid(groups: [...])]` validates the nested object in only those
-  groups, even when `Default` is validated too.
+  groups, even when `Default` is validated too, unless `restrictGroups: false`
+  (the groups then decide only whether to cascade).
+- A group-less `Valid` inside `Sequentially` cascades only after the preceding
+  constraints pass.
+- `#[Assert\Callback('isPeriodValid', message: 'End must be after start.')]`:
+  with `message`, the callback returns a bool and `false` raises the violation.
+- An uncaught `ValidationFailedException` renders as a 422 response.
+- `File` checks `extensions` and `mimeTypes` independently.
+- Config root key is `validation` (ValidationBundle, shipped by
+  symfony/validator); `framework.validation` is an alias. With
+  `framework.test`, `NotCompromisedPassword` accepts every password unless
+  `validation.not_compromised_password.enabled: true`.
 
 ## Custom constraint
 
@@ -72,4 +84,4 @@ method must be declared on the target itself, not inherited (`MappingException`
 otherwise). The class is found by service autoconfiguration, so it must be in a
 path the service loader scans and does not exclude.
 
-https://symfony.com/doc/8.1/validation.html
+https://symfony.com/doc/8.2/validation.html
