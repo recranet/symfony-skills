@@ -1,6 +1,6 @@
 ---
 name: symfony-lock
-description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL and refresh(), blocking and shared locks, flock/semaphore/Redis/database stores, named lock factories, Messenger DeduplicateStamp. Use whenever a Symfony task must not run twice at once - overlapping crons, duplicate webhooks or messages, serialized access to a resource - even if the user asks for Redis SETNX, flock() or SELECT ... FOR UPDATE."
+description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL and refresh(), blocking and shared locks, flock/semaphore/Redis/database stores, named lock factories, the #[Lock] controller attribute, Messenger DeduplicateStamp. Use whenever a Symfony task or request must not run twice at once - overlapping crons, duplicate webhooks or messages, concurrent edits of a resource - even if the user asks for Redis SETNX, flock() or SELECT ... FOR UPDATE."
 ---
 
 # symfony/lock
@@ -26,8 +26,8 @@ try {
   PDO/DBAL table, MongoDB, DynamoDB) drop the lock after it even while the
   holder still runs: pass a TTL longer than one step and `refresh()` between
   steps; it throws `LockConflictedException` or `LockExpiredException` when the
-  lock was lost. flock, semaphore, PostgreSQL advisory and ZooKeeper ignore the
-  TTL and release when the process or connection ends.
+  lock was lost. flock, semaphore, PostgreSQL and MySQL advisory and ZooKeeper
+  ignore the TTL and release when the process or connection ends.
 - `acquire(true)` waits with no timeout (stores without native blocking poll
   every ~100 ms). There is no `acquireBlocking()`; for a deadline, loop over
   `acquire()` with `usleep()`.
@@ -44,26 +44,56 @@ try {
 ```yaml
 framework:
     lock:
-        default: '%env(LOCK_DSN)%'   # flock, semaphore, redis://..., pgsql+advisory:...
+        default: '%env(LOCK_DSN)%'   # flock, semaphore, redis://..., pgsql+advisory:..., mysql+advisory://...
         invoice: ['semaphore', 'redis://r2.docker']
+        report:
+            - { service_id: 'doctrine.dbal.lock_connection', advisory: true }
 ```
 
+- `framework.lock` is an alias of the `lock` root key (LockBundle, shipped by
+  symfony/lock).
 - Declaring named locks without `default` leaves no autowirable `LockFactory`.
 - Several stores form a `CombinedStore` that needs a majority (with two stores:
   both).
 - A service id (written literally, not through an env var) reuses that
   connection: a DBAL connection or `\PDO` gives the table-based store
   (`lock_keys` table), a Redis client the Redis store.
+- `{service_id: <conn>, advisory: true}` gives PostgreSQL/MySQL advisory locks
+  on that connection. They vanish with the session (reconnect, idle timeout,
+  `doctrine_close_connection`), so give locks their own DBAL connection.
 - Inject a named factory with `#[Target('invoice')] LockFactory $lockFactory`;
   matching by parameter name alone (`$invoiceLockFactory`) is deprecated.
 - `LockableTrait` for commands: see symfony-console.
+
+## Controllers
+
+```php
+use Symfony\Component\HttpKernel\Attribute\Lock;
+use Symfony\Component\Lock\LockInterface;
+
+#[Lock('order-{id}', ttl: 120)]
+#[Route('/order/{id}/export', methods: ['POST'])]
+public function export(int $id, LockInterface $lock): Response
+```
+
+- A concurrent request gets a `ConcurrentRequestHttpException` (409). A
+  nullable `?LockConflictedException $conflict = null` argument receives it
+  instead, and the controller then runs without the lock.
+- The key is a string with `{name}` placeholders for request attributes (route
+  parameters), an `Expression` (`request`, `args`, `this`) or a closure. The
+  lock is taken before argument resolvers and `#[IsGranted]` run, except for
+  keys that read `args` or are closures.
+- Options: `factory` (named lock), `ttl` (default 30 s, never refreshed by
+  Symfony: refresh or release through the injected `LockInterface`),
+  `blocking: true` (waits with no timeout), `read: true` (shared).
+- Released after the controller, or after a `StreamedResponse` is sent.
 
 ## Messenger deduplication
 
 `$bus->dispatch($message, [new DeduplicateStamp('sync-'.$id, 300)])` drops the
 message while one with the same key is queued or being handled (3rd argument
 `true`: only while queued). It uses the default lock store, which must
-serialize keys for an async transport: flock, semaphore, PostgreSQL advisory
-and ZooKeeper throw `UnserializableKeyException`.
+serialize keys for an async transport: flock, semaphore, PostgreSQL/MySQL
+advisory and ZooKeeper throw `UnserializableKeyException`.
 
-https://symfony.com/doc/8.1/lock.html
+https://symfony.com/doc/8.2/lock.html
