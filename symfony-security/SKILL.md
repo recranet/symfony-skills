@@ -1,6 +1,6 @@
 ---
 name: symfony-security
-description: "Symfony security - firewalls, authenticators, access tokens, voters and vote reasons, access_control, #[IsGranted], #[IsCsrfTokenValid], password hashers, user checkers. Use for any authentication or authorization task in a Symfony project - login, API tokens, roles, permissions, CSRF, securing endpoints - even if the user proposes hand-written session or token checks in controllers."
+description: "Symfony security - firewalls, authenticators, access tokens, OpenID Connect login (oidc_login), voters and vote reasons, access_control, #[IsGranted], #[IsCsrfTokenValid], recent authentication (sudo mode), password hashers, user checkers. Use for any authentication or authorization task in a Symfony project - login, API tokens, roles, permissions, CSRF, securing endpoints - even if the user proposes hand-written session or token checks in controllers or an OAuth client bundle for \"Log in with ...\" an OpenID Connect provider."
 ---
 
 # symfony/security-bundle
@@ -37,7 +37,8 @@ final class PostVoter extends Voter
   `access_decision_for_user()`. Check reasons are safe before showing them.
 - Without a logged-in user (Messenger handlers, commands) use
   `Security::isGrantedForUser($user, $attribute, $subject)` (Twig
-  `is_granted_for_user()`): it never reads the token storage.
+  `is_granted_for_user()`): it never reads the token storage. A `null` user
+  checks what anonymous visitors may do.
 
 ## Controllers
 
@@ -56,23 +57,28 @@ public function edit(Post $post): Response
   `IsGrantedContext` has `token`, `user`, `isGranted()`, `isAuthenticated*()`,
   `isImpersonator()`. A closure subject receives
   `(array $args, Request $request, ?object $controller)`.
-- Controller attributes run in declaration order, class attributes first: put
-  `#[IsGranted]` above `#[RateLimit]` so denied requests consume no tokens
-  (see symfony-rate-limiter).
+- `#[RateLimit]`/`#[Lock]` run before `#[IsGranted]` whatever their position
+  (denied requests still consume tokens / take the lock), unless their key or
+  `if` reads `args` or is a closure (see symfony-rate-limiter, symfony-lock).
+- A subject that reads a `#[MapRequestPayload]`/`#[MapQueryString]`/
+  `#[MapUploadedFile]` argument maps and validates it before the vote; the
+  voter gets the DTO.
 - `#[CurrentUser] Admin|Customer $user` accepts a union of user classes.
 - `#[IsCsrfTokenValid('delete-item', tokenKey: 'token', methods: ['DELETE'])]`;
   a per-item id is an `Expression` (`request`, `args`, `this`) or a closure:
   `new Expression('"delete-item-" ~ args["post"].getId()')`. `tokenSource:` combines
   `IsCsrfTokenValid::SOURCE_PAYLOAD` (default), `SOURCE_QUERY`, `SOURCE_HEADER`.
-- A failed `#[IsCsrfTokenValid]` throws the `Security\Core`
-  `InvalidCsrfTokenException`, an `AuthenticationException`: the firewall
-  answers with its entry point (login redirect or 401), not a 403.
+- A failed `#[IsCsrfTokenValid]` throws the `Security\Http`
+  `InvalidCsrfTokenException` (403); a nullable argument of that type receives
+  it instead and the controller runs.
 
 ## access_control
 
-- One rule with `roles: [ROLE_A, ROLE_B]` (and `allow_if` next to `roles`)
-  grants when any of them grants (default `affirmative` strategy). For "all of",
-  write `allow_if: "is_granted('ROLE_A') and is_granted('ROLE_B')"`.
+- A rule with several `roles`, or with both `roles` and `allow_if`, is
+  deprecated: write one role or an `allow_if` expression
+  (`"is_granted('ROLE_A') or is_granted('ROLE_B')"`), or use the role hierarchy.
+- `role_hierarchy` keys take `*` placeholders between underscores or at the end
+  (`ROLE_BLOG_*: [ROLE_BLOG_READER]`); inspect with `debug:roles [ROLE_X]`.
 
 ## Authentication
 
@@ -80,11 +86,20 @@ public function edit(Post $post): Response
   service implementing `AccessTokenHandlerInterface::getUserBadgeFrom(string
   $accessToken): UserBadge` (reads `Authorization: Bearer` by default) on a
   `stateless: true` firewall, instead of a custom authenticator. Built-in
-  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`),
+  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`; set
+  `enforce_at_jwt_type: true`, leaving it unset is deprecated),
   `oidc_user_info`, `cas`, `oauth2` (introspection).
+- "Log in with ..." an OpenID Connect provider: the `oidc_login` authenticator
+  (`provider_uri`, `client_id`, `client_authentication`, `scope`) with an
+  `oidc: ~` user provider.
+  Logout and oidc_login routes (`_oidc_login_callback_<fw>`,
+  `_oidc_login_start_<fw>`) come from `{ resource: security.route_loader, type:
+  service }`; `security.route_loader.logout` is deprecated.
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
+  `user_checker_on_refresh: true` on a stateful firewall runs the checker on
+  every request, so an account disabled mid-session is rejected.
 - `UserInterface` has no `eraseCredentials()`: drop secrets in `__serialize()`.
   The `security.erase_credentials` option is deprecated and does nothing.
 - Keep the password hash out of the session while password changes still log
@@ -103,6 +118,13 @@ public function __serialize(): array
 - A hasher keyed by a name instead of a class
   (`password_hashers: { recovery_code: auto }`) is injected with
   `#[Target('recovery_code')] PasswordHasherInterface $hasher`.
+- Logout over POST: own route `app_logout` with `methods: [POST]`,
+  `logout.path: app_logout`, `{{ logout_button() }}` (adds the CSRF token);
+  `target: null` lets that route's controller return the response.
+- Impersonation over POST: declare `app_switch_user` with `methods: [POST]` (no
+  controller needed), set `switch_user: { path: app_switch_user, enable_csrf:
+  true }`, render `impersonation_button('Impersonate', user.userIdentifier)` /
+  `impersonation_exit_button()`.
 - `login_throttling` on the firewall needs symfony/rate-limiter; see
   symfony-rate-limiter.
 - CSRF token ids in `framework.csrf_protection.stateless_token_ids` (the recipe
@@ -110,4 +132,23 @@ public function __serialize(): array
   `Origin`/`Referer`/`Sec-Fetch-Site` headers, without the session; behind a
   reverse proxy configure trusted proxies. Other ids use the session.
 
-https://symfony.com/doc/8.1/security.html
+## Recent authentication (sudo mode)
+
+- `IS_AUTHENTICATED_RECENTLY` (default 2 h, `recent_authentication_lifetime`)
+  and `IS_AUTHENTICATED_VERY_RECENTLY` (5 min,
+  `very_recent_authentication_lifetime`) work wherever roles do
+  (`is_recently_authenticated()` in expressions). `access_token`, `http_basic` and
+  `remember_me` users never have them.
+- Denied, they give a 403 unless the firewall can re-authenticate: `form_login`
+  and `oidc_login` entry points do (the login page reads the attribute with
+  `AuthenticationUtils::getReAuthenticationAttribute()`), otherwise set
+  `re_authentication_entry_point:` to a `ReAuthenticationEntryPointInterface`
+  service. Not on stateless firewalls.
+- After re-authentication only GET pages are redirected back: require the
+  attribute on the page showing the form too, not only on the POST action.
+- `$vote?->requestReAuthentication($attribute)` before `return false` asks for
+  re-authentication; `$token->getAuthenticationProofs()` maps
+  `AuthenticationMethod::*` to timestamps; custom interactive authenticators
+  record methods with `AuthenticationMethodBadge` (otherwise `UNSPECIFIED`).
+
+https://symfony.com/doc/8.2/security.html
