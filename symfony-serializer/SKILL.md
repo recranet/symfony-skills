@@ -1,133 +1,78 @@
 ---
 name: symfony-serializer
-description: Serialize and deserialize with symfony/serializer - normalizers, groups, context, DTO mapping, JSON/XML/CSV. Use whenever a Symfony project converts objects to or from JSON or other formats, even if the user mentions JMS Serializer or manual json_decode mapping.
+description: "Serialize and deserialize with symfony/serializer - groups, context, name converters, named serializers, #[ExtendsSerializationFor] for vendor classes, #[MapRequestPayload]/#[MapQueryString] request DTOs, JSON/XML/CSV. Use whenever a Symfony project converts objects to or from JSON, XML or CSV, or maps a request body to a DTO, even if the user mentions JMS Serializer, json_decode with manual hydration or hand-written toArray()."
 ---
 
 # symfony/serializer
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+Object-to-object mapping (entity to DTO) is `symfony-object-mapper`; streaming
+large JSON is `symfony-json-streamer`.
 
-## When to use
+## Mapping
 
-You need to convert objects to/from JSON, XML, CSV, or YAML — REST APIs,
-queue payloads, config dumps.
-
-## Replaces
-
-- JMS Serializer (`jms/serializer`)
-- `json_encode`/`json_decode` + manual object hydration
-- Hand-rolled `toArray()` / `fromArray()` on every DTO
-
-## Install
-
-```
-composer require symfony/serializer-pack
-```
-
-The pack pulls in `symfony/serializer`, `symfony/property-info`,
-`symfony/property-access`, and metadata reading.
-
-## Minimal example
+- Attributes live in `Symfony\Component\Serializer\Attribute\` (the
+  `Annotation\` aliases are deprecated).
+- With a `groups` context, attributes without `#[Groups]` are left out
+  (`'groups' => ['*']` takes all). `#[Groups]` on the class adds its groups to
+  every property.
+- `ObjectNormalizer` exposes every public `get*()`, `is*()`, `has*()` and
+  `can*()` method: a `canEdit()` on an entity is serialized as `edit`. Use
+  groups or `#[Ignore]` on the method.
+- A context `FORMAT_KEY` is strict on input; the RFC 3339 default is not.
+  `FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
+- Vendor classes get attributes from an extension class in a directory loaded
+  as services; it may only declare members that exist on the target, or the
+  container fails to compile:
 
 ```php
-use Symfony\Component\Serializer\SerializerInterface;
-
-final class UserDto
+#[ExtendsSerializationFor(VendorProduct::class)]
+abstract class VendorProductSerialization
 {
-    public function __construct(
-        public string $name,
-        public int $age,
-    ) {}
-}
-
-public function __construct(private SerializerInterface $serializer) {}
-
-$json = $this->serializer->serialize(new UserDto('Alice', 30), 'json');
-$dto  = $this->serializer->deserialize($json, UserDto::class, 'json');
-```
-
-## Common patterns
-
-### Serialization groups
-
-```php
-use Symfony\Component\Serializer\Attribute\Groups;
-
-final class User
-{
-    public function __construct(
-        #[Groups(['public', 'admin'])] public string $name,
-        #[Groups(['admin'])]            public string $email,
-    ) {}
-}
-
-$publicJson = $this->serializer->serialize($user, 'json', ['groups' => ['public']]);
-```
-
-### Date format
-
-```php
-use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
-
-$this->serializer->serialize($obj, 'json', [
-    DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM,
-]);
-```
-
-### Renaming fields
-
-```php
-use Symfony\Component\Serializer\Attribute\SerializedName;
-
-final class Product
-{
-    public function __construct(
-        #[SerializedName('product_id')] public int $id,
-    ) {}
+    #[Groups(['api'])]
+    public string $name;
 }
 ```
 
-### Ignoring fields
+## Denormalizing
 
-```php
-use Symfony\Component\Serializer\Attribute\Ignore;
+- Arrays of objects: `deserialize($json, Item::class.'[]', 'json')` at the top;
+  nested ones need a PHPDoc type (`@param list<Item> $items`).
+- `AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false` throws on unknown keys
+  (ignored by default).
+- `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
+  `PartialDenormalizationException` with all type errors (`getErrors()`).
+- Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
+  formats; elsewhere a wrong scalar type throws.
+- Custom (de)normalizers read property types with
+  `PropertyTypeExtractorInterface::getType()`, a `Symfony\Component\TypeInfo\Type`
+  (`symfony-type-info`); `getTypes()` is deprecated.
+- A custom name converter implements `NameConverterInterface` with the full
+  `normalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = [])`
+  signature (same for `denormalize()`).
 
-final class User
-{
-    public string $email;
-    #[Ignore] public string $passwordHash;
-}
+## Named serializers
+
+```yaml
+framework:
+    serializer:
+        named_serializers:
+            partner_api:
+                name_converter: 'serializer.name_converter.camel_case_to_snake_case'
+                default_context: { allow_extra_attributes: false }
 ```
 
-### Populate existing object (PATCH semantics)
+Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
+An autoconfigured normalizer joins only the default serializer unless tagged
+`serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
 
-```php
-$this->serializer->deserialize($json, User::class, 'json', [
-    AbstractNormalizer::OBJECT_TO_POPULATE => $existingUser,
-]);
-```
+## Controllers
 
-### CSV / XML
-
-```php
-$csv = $this->serializer->serialize($rows, 'csv');
-$xml = $this->serializer->serialize($obj, 'xml');
-```
-
-## Gotchas
-
-- For deserialising into typed collections (`User[]`), use `'User[]'` as the
-  type or pass a custom context. The serializer needs `PropertyInfo` to
-  figure out generics.
-- The `denormalize` extra strictness option (`ALLOW_EXTRA_ATTRIBUTES => false`)
-  is off by default — unknown keys are silently ignored. Turn it on for
-  inbound API validation.
-- For complex DTOs prefer attributes over YAML/XML metadata — easier to keep
-  in sync with the class.
-- The `SerializerInterface` is the encoder. For one-step
-  array-to-object conversion without a format, use `DenormalizerInterface`.
-
-## Docs
+- `#[MapRequestPayload] CreateOrder $dto` / `#[MapQueryString] Filters $f`:
+  type errors and violations both answer `validationFailedStatusCode` (422, but
+  404 for `#[MapQueryString]`). Bodies other than form, JSON and XML (and
+  `+json`/`+xml` types) need `acceptFormat:`. Also `validationGroups:`; a list:
+  `#[MapRequestPayload(type: Item::class)] array $items`.
+- An empty body or query string gives a nullable or defaulted argument `null`
+  or its default; otherwise it is mapped as usual.
 
 https://symfony.com/doc/7.4/serializer.html
