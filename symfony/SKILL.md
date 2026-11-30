@@ -1,6 +1,6 @@
 ---
 name: symfony
-description: Idiomatic patterns for Symfony 7.4, 8.0 or newer projects - project layout, routing, controllers, events, framework config, debugging, ddev tooling - plus an index routing every component task (Doctrine, Messenger, security, testing, caching, and more) to its companion symfony-* skill. Use for any task in a Symfony project.
+description: Idiomatic patterns for Symfony 7.4, 8.0 or newer projects - project layout, routing, controllers, events, framework config, debugging - plus an index routing every component task (Doctrine, Messenger, security, testing, caching, and more) to its companion symfony-* skill. Use for any task in a Symfony project.
 ---
 
 # Symfony 7.4, 8.0 or newer Skill
@@ -15,13 +15,7 @@ own companion skill named `symfony-<component>` (e.g. `symfony-messenger`,
 `symfony-doctrine`). When a task below points at a companion skill, consult
 that skill for the patterns — don't improvise from memory.
 
-## Tooling — ddev when present
-
-Before running any shell command, check for `.ddev/config.yaml`. If it
-exists, every command in this skill family needs the `ddev` prefix
-instead of running on the host. See [`references/ddev.md`](references/ddev.md)
-for the command mapping and why this matters most for
-`make:migration` / `doctrine:migrations:migrate`.
+When `.ddev/config.yaml` exists, use the `symfony-ddev` skill for every PHP, Composer and console command.
 
 ## Version check — gate version-specific features
 
@@ -93,7 +87,6 @@ Rows pointing at a `symfony-*` skill: read that skill before writing code.
 
 | Task | Where | Docs |
 |------|-------|------|
-| Run any command in a ddev project | [ddev.md](references/ddev.md) | https://ddev.readthedocs.io/ |
 | Use a Symfony 7.4 feature (requires >= 7.4) | [whats-new-7.4.md](references/whats-new-7.4.md) | https://symfony.com/blog/symfony-7-4-curated-new-features |
 | Use a Symfony 8.1 feature (requires >= 8.1) | [whats-new-8.1.md](references/whats-new-8.1.md) | https://symfony.com/blog/symfony-8-1-curated-new-features |
 | Add a route / controller | [controllers-and-routing.md](references/controllers-and-routing.md) | https://symfony.com/doc/7.4/controller.html |

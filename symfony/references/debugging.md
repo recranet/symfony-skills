@@ -10,23 +10,17 @@ exception page doesn't explain.
 Use the first-party tools below before reaching for `dd()` everywhere or
 tailing logs manually.
 
-## Tooling — ddev when present
-
-If the project has `.ddev/config.yaml`, prefix every command in this file
-with `ddev exec` (so `php bin/console ...` becomes
-`ddev exec php bin/console ...`). Otherwise run on the host directly.
-
 ## Inspecting the database — `dbal:run-sql`
 
 For local development inspection only. Read-only queries against the
 dev database:
 
 ```sh
-ddev exec php bin/console dbal:run-sql 'SELECT id, email, created_at FROM "user" ORDER BY created_at DESC LIMIT 20'
-ddev exec php bin/console dbal:run-sql "SELECT COUNT(*) FROM orders WHERE status = 'pending'"
-ddev exec php bin/console dbal:run-sql 'SHOW TABLES'                    # MySQL
-ddev exec php bin/console dbal:run-sql "\d+ user"                       # not supported — use information_schema instead
-ddev exec php bin/console dbal:run-sql "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'user'"
+php bin/console dbal:run-sql 'SELECT id, email, created_at FROM "user" ORDER BY created_at DESC LIMIT 20'
+php bin/console dbal:run-sql "SELECT COUNT(*) FROM orders WHERE status = 'pending'"
+php bin/console dbal:run-sql 'SHOW TABLES'                    # MySQL
+php bin/console dbal:run-sql "\d+ user"                       # not supported — use information_schema instead
+php bin/console dbal:run-sql "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'user'"
 ```
 
 Useful flags:
@@ -44,10 +38,10 @@ changes go through migrations:
 
 ```sh
 # After editing an entity:
-ddev exec php bin/console make:migration
+php bin/console make:migration
 
 # Review the generated file under migrations/, then:
-ddev exec php bin/console doctrine:migrations:migrate
+php bin/console doctrine:migrations:migrate
 ```
 
 Running raw `ALTER TABLE` / `CREATE TABLE` via `dbal:run-sql` produces
@@ -100,13 +94,13 @@ deprecations — the same panels you get for an HTTP request.
 
 ```sh
 # Collect a profile for one run:
-ddev exec php bin/console --profile app:import:contacts
+php bin/console --profile app:import:contacts
 
 # -v prints a clickable link to the profile in the web profiler:
-ddev exec php bin/console --profile -v app:import:contacts
+php bin/console --profile -v app:import:contacts
 
 # -vvv also prints execution time and memory consumed straight to the terminal:
-ddev exec php bin/console --profile -vvv app:import:contacts
+php bin/console --profile -vvv app:import:contacts
 ```
 
 Requirements and notes:
@@ -124,10 +118,6 @@ memory. For commands that loop over large datasets, profiling tells you
 where the leak is, but the durable fix is the ID-first loop with
 per-iteration `clear()` — see the `symfony-doctrine` skill's
 `references/imports.md`.
-
-For request/page-level profiling (not a single console command), ddev
-bundles its own PHP-level sampling profiler — `ddev xhprof` +
-`ddev xhgui` — see [ddev.md](ddev.md#profiling--xhprof--xhgui).
 
 ## Doctrine-specific debugging
 
@@ -169,10 +159,10 @@ the response or remove before committing.
 
 ```sh
 # Tail dev log:
-ddev exec tail -f var/log/dev.log
+tail -f var/log/dev.log
 
 # Search for errors over the last run:
-ddev exec grep -E '(ERROR|CRITICAL)' var/log/dev.log
+grep -E '(ERROR|CRITICAL)' var/log/dev.log
 ```
 
 Channels are configured in `config/packages/monolog.yaml`. The `event`,

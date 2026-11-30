@@ -5,8 +5,6 @@ description: Testing Symfony apps - KernelTestCase, WebTestCase, Panther browser
 
 # Testing
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
 > Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
 > using newer features.
 
@@ -31,8 +29,6 @@ Run:
 vendor/bin/phpunit
 # or
 bin/phpunit
-# or
-ddev php bin/phpunit
 ```
 
 ## Test types

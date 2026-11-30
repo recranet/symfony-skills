@@ -5,8 +5,6 @@ description: String handling with symfony/string - UnicodeString, the slugger, c
 
 # symfony/string
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
 > Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
 > using newer features.
 
