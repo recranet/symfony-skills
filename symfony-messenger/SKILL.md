@@ -17,6 +17,8 @@ messages, never setters".
   site, like `sync://` but invisible in config; a missing routing entry is a
   bug. Mail is a message too: `SendEmailMessage` needs its entry (see
   symfony-mailer).
+- A routing value is a transport name or a list of them; the `senders:`
+  nesting is deprecated.
 - `sync://`: small, local, pure-DB side effects that must commit atomically
   with their trigger.
 - Async on `doctrine://`: background work, consumed by `messenger:consume`
@@ -82,10 +84,12 @@ side effects by invoking it directly with a constructed message.
 
 ## Other
 
-- Inject a named bus with `#[Target('query.bus')] MessageBusInterface $bus`.
+- Inject a named bus with `#[Target('query.bus')] MessageBusInterface $bus`;
+  matching by parameter name alone (`$queryBus`) is deprecated.
 - Renaming or moving a message class strands its queued messages: the
-  receiver can't decode them and deletes them. Keep the old class until the
-  queue is drained.
+  receiver can't decode them and they go through the retries to the failure
+  transport (`messenger:failed:retry` decodes them again once the class is
+  back). Keep the old class until the queue is drained.
 - `#[AsMessageHandler(sign: true)]` HMAC-signs the messages for that handler
   with `kernel.secret` and refuses unsigned or tampered ones
   (`InvalidMessageSignatureException`). Symfony's handlers of
@@ -94,4 +98,4 @@ side effects by invoking it directly with a constructed message.
   their pending messages.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
-https://symfony.com/doc/7.4/messenger.html
+https://symfony.com/doc/8.1/messenger.html
