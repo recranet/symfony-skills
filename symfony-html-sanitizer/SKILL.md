@@ -39,7 +39,7 @@ public function __construct(
 - Without a target (`HtmlSanitizerInterface`, the `html_sanitizer` service, the
   form option without `sanitizer`, `|sanitize_html`) you get the `default`
   sanitizer, `allowSafeElements()` with the default URL rules.
-- Or autowire by the camelCased full name: `HtmlSanitizerInterface $appCommentSanitizer`.
+- Autowiring by parameter name alone is deprecated.
 - `sanitize_html` (TextType and subtypes) runs in `PRE_SUBMIT` (priority
   10000), so transformers and validation see the sanitized value.
 - Twig: `{{ html|sanitize_html('app.comment_sanitizer') }}` for HTML that did
@@ -48,9 +48,9 @@ public function __construct(
   with its children, text included. Start from `allow_safe_elements`;
   `allow_static_elements` also keeps `class`, `style` and form controls (CSS
   injection, click-jacking).
-- `HtmlSanitizerAction::Block` removes unconfigured elements but keeps their
-  children; `Allow` keeps them without attributes. PHP only
-  (`defaultAction()`); no config key.
+- `default_action: block` (`defaultAction(HtmlSanitizerAction::Block)`)
+  removes unconfigured elements but keeps their children; `allow` keeps them
+  without attributes.
 - `allowElement('a', ['title'])` / `allow_elements: { a: ['title'] }` replaces
   the element's attribute list: after safe elements, `a` loses `href`. `'*'`
   is every W3C-known attribute, unsafe ones (`class`, `style`) included.
@@ -62,6 +62,5 @@ public function __construct(
 - `force_attributes` values are written verbatim, without URL sanitizing.
 - Input longer than `max_input_length` (default 20000 bytes) is silently
   truncated; raise it for rich text, `-1` for no limit. Invalid UTF-8 returns `''`.
-- `MastermindsParser` is deprecated; use `NativeParser` (the default on PHP 8.4+).
 
-https://symfony.com/doc/7.4/html_sanitizer.html
+https://symfony.com/doc/8.1/html_sanitizer.html
