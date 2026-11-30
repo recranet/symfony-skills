@@ -18,7 +18,8 @@ Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
   them; a hand-built `new NativeClock()` is not covered.
 - All of these return `DatePoint`: a final `\DateTimeImmutable` subclass (keep
   `\DateTimeImmutable` type hints) that throws `\DateMalformedStringException`
-  instead of returning `false`.
+  instead of returning `false`. Its `modify()`, `add()`, `setDate()` and other
+  modifiers are `#[\NoDiscard]`: an unused result warns on PHP 8.5.
 - Relative strings follow the clock only through `DatePoint`: `now('+30 days')`
   and `new DatePoint('tomorrow')` do, `new \DateTimeImmutable('+30 days')` uses
   the real time. Comparison constraints (`#[Assert\GreaterThan('today')]`,
@@ -29,12 +30,15 @@ Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
 ## Doctrine
 
 `date_point` (datetime), `day_point` (date) and `time_point` (time) store a
-`DatePoint` property. Always set the type: on a bare `#[ORM\Column]` the
-schema tools map a `DatePoint` property as `string`.
+`DatePoint` property. A bare `#[ORM\Column]` on a `DatePoint` property maps to
+`date_point`; the other two need the explicit type.
 
 ```php
-#[ORM\Column(type: 'date_point')]
+#[ORM\Column]
 private DatePoint $createdAt;
+
+#[ORM\Column(type: 'day_point')]
+private DatePoint $birthday;
 ```
 
 ## Tests
@@ -64,7 +68,7 @@ final class SubscriptionTest extends KernelTestCase
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
   timezone; `mockTime('2026-01-01')` uses the default timezone.
 - Code that calls `time()`, `date()` or `strtotime()` itself needs the PHPUnit
-  bridge's `ClockMock` (`#[Group('time-sensitive')]`), which does not follow
-  `mockTime()`.
+  bridge's `ClockMock` (`#[Group('time-sensitive')]`), which follows the
+  `MockClock` set by `mockTime()`.
 
-https://symfony.com/doc/8.1/components/clock.html
+https://symfony.com/doc/8.2/components/clock.html
