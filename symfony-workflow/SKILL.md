@@ -1,163 +1,63 @@
 ---
 name: symfony-workflow
-description: State machines with symfony/workflow - places, transitions, guards, events, marking stores. Use whenever a Symfony model has a status or state field with rules about allowed transitions, even if the user proposes if/else status checks.
+description: State machines and workflows with symfony/workflow - places, transitions, guards, workflow listeners, marking stores, backed-enum places, weighted transitions. Use whenever a Symfony model has a status or state field with rules about allowed transitions, even if the user proposes if/else status checks or a third-party state-machine package.
 ---
 
 # symfony/workflow
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- `type` defaults to `state_machine` (one current place). A `workflow` marks
+  several places at once; its marking property holds `['place' => tokenCount]`.
+- `places` may be left out (taken from the transitions), or be
+  `'App\Enum\OrderStatus::*'` (a `FQCN::glob` over constants or enum cases).
+- Autowire with `#[Target('order')] WorkflowInterface $workflow`; matching by
+  the parameter name alone (`$orderStateMachine`) is deprecated.
+- Events don't carry the workflow: inject it, or use
+  `#[AutowireLocator('workflow', 'name')] ServiceLocator` and
+  `->get($event->getWorkflowName())`.
+- `workflow:dump order --dump-format=mermaid|puml` (dot by default;
+  `--with-metadata`; `--with-listeners`, dot only).
 
-## When to use
-
-You need to model the lifecycle of an entity with discrete states and
-transitions — order status, document approval, subscription lifecycle.
-
-## Replaces
-
-- Hand-rolled state machines (`if ($order->status === 'pending') { ... }`)
-- Boolean flag soup (`is_paid`, `is_shipped`, `is_cancelled`)
-- Third-party state-machine packages
-
-## Install
-
-```
-composer require symfony/workflow
-```
-
-## Minimal example
+## Backed-enum places
 
 ```yaml
-# config/packages/workflow.yaml
 framework:
     workflows:
         order:
-            type: 'state_machine'
-            marking_store:
-                type: 'method'
-                property: 'status'
-            supports:
-                - App\Entity\Order
-            initial_marking: 'cart'
-            places:
-                - cart
-                - placed
-                - paid
-                - shipped
-                - cancelled
+            initial_marking: !php/enum App\Enum\OrderStatus::Cart
+            places: !php/enum App\Enum\OrderStatus
             transitions:
-                place:
-                    from: cart
-                    to: placed
                 pay:
-                    from: placed
-                    to: paid
-                ship:
-                    from: paid
-                    to: shipped
-                cancel:
-                    from: [cart, placed, paid]
-                    to: cancelled
+                    from: !php/enum App\Enum\OrderStatus::Placed
+                    to: !php/enum App\Enum\OrderStatus::Paid
 ```
 
-```php
-use Symfony\Component\Workflow\WorkflowInterface;
+- Places are the backing values; transition names stay strings.
+- In a state machine the marking property may be typed with the enum (a public
+  `OrderStatus $status`, or a setter whose first parameter is `OrderStatus`):
+  the marking store converts with `OrderStatus::from()`.
 
-public function __construct(private WorkflowInterface $orderStateMachine) {}
+## Weighted transitions
 
-public function payOrder(Order $order): void
-{
-    if (!$this->orderStateMachine->can($order, 'pay')) {
-        throw new \DomainException('Order cannot be paid right now');
-    }
-    $this->orderStateMachine->apply($order, 'pay');
-    // status property is now 'paid'
-}
-```
-
-Autowire by `<workflowName>StateMachine` or `<workflowName>Workflow`.
-
-## Common patterns
-
-### `workflow` vs `state_machine`
-
-- `state_machine` — exactly one current place. Use for entity lifecycles
-  (orders, invoices, tickets).
-- `workflow` — multiple concurrent places (Petri nets). Use for parallel
-  approval flows.
-
-### Guards (block transitions conditionally)
-
-```php
-use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
-use Symfony\Component\Workflow\Event\GuardEvent;
-
-final class OrderGuardListener
-{
-    #[AsEventListener('workflow.order.guard.ship')]
-    public function blockUnpaid(GuardEvent $event): void
-    {
-        $order = $event->getSubject();
-        if (!$order->isFullyPaid()) {
-            $event->setBlocked(true, 'Order is not fully paid');
-        }
-    }
-}
-```
-
-### React to transitions
-
-```php
-#[AsEventListener('workflow.order.completed.pay')]
-public function onPaid(CompletedEvent $event): void
-{
-    $this->mailer->send(...);
-}
-```
-
-Event names: `workflow.<name>.<event>.<transition>` and
-`workflow.<name>.<event>` for the all-transitions variant. Events fired
-include `guard`, `leave`, `transition`, `enter`, `entered`, `completed`,
-`announce`.
-
-### Metadata on places/transitions
+Only in a `workflow`; a state machine rejects weights other than 1.
 
 ```yaml
-workflows:
-    order:
-        # ...
-        places:
-            placed:
-                metadata:
-                    title: 'Order placed'
-        transitions:
-            ship:
-                from: paid
-                to: shipped
-                metadata:
-                    title: 'Ship the order'
-                    requires_role: 'ROLE_LOGISTICS'
+start: {from: init, to: [{place: prepare_leg, weight: 4}, prepare_top]}
+join: {from: [{place: leg_created, weight: 4}, top_created], to: finished}
 ```
 
-Access via `$workflow->getMetadataStore()->getMetadata(...)`.
+`join` is enabled once `leg_created` holds 4 tokens;
+`$marking->getTokenCount('leg_created')` reads the count.
 
-### Dump the diagram
+## Guards and listeners
 
-```
-php bin/console workflow:dump order | dot -Tpng > order.png
-```
+- `#[AsGuardListener(workflow: 'order', transition: 'ship')]` on a method
+  taking `GuardEvent`, block with `$event->setBlocked(true, 'reason')`;
+  likewise `AsTransitionListener`, `AsCompletedListener`, `AsAnnounceListener`
+  (`transition:`) and `AsLeaveListener`, `AsEnterListener`, `AsEnteredListener`
+  (`place:`).
+- Guards run on every `can()`, `getEnabledTransitions()`, Twig `workflow_can()`
+  and `announce`, so they must not change state.
+- `events_to_dispatch: ['workflow.completed']` limits the events (`[]`: none);
+  guard events always fire.
 
-## Gotchas
-
-- `apply()` throws on disallowed transitions — gate with `can()` first or
-  catch `NotEnabledTransition`.
-- The marking property must be writable for `marking_store: method`. For
-  enum-typed properties use `marking_store: method` with matching getter/
-  setter; for simple string properties Symfony 7.4 handles it automatically.
-- Workflows are stateless services — the *entity* holds the marking, not the
-  workflow.
-- Don't mutate the entity inside guard listeners.
-
-## Docs
-
-https://symfony.com/doc/7.4/workflow.html
+https://symfony.com/doc/8.1/workflow.html
