@@ -15,6 +15,12 @@ large JSON is `symfony-json-streamer`.
 - With a `groups` context, attributes without `#[Groups]` are left out
   (`'groups' => ['*']` takes all). `#[Groups]` on the class adds its groups to
   every property.
+  `ENABLE_DEFAULT_GROUPS => true` puts them in `Default` and the class short
+  name, so `['public', 'Default']` selects them too. `IGNORED_GROUPS` drops
+  groups even when `groups` or `'*'` selects them.
+- `#[SerializedName]`/`#[SerializedPath]` repeat per group
+  (`#[SerializedName('name', ['public'])]`; the one without groups is the
+  fallback). Input under the PHP name instead of the serialized one is deprecated.
 - `ObjectNormalizer` exposes every public `get*()`, `is*()`, `has*()` and
   `can*()` method: a `canEdit()` on an entity is serialized as `edit`. Use
   groups or `#[Ignore]` on the method.
@@ -39,6 +45,15 @@ abstract class VendorProductSerialization
 
 - Arrays of objects: `deserialize($json, Item::class.'[]', 'json')` at the top;
   nested ones need a PHPDoc type (`@param list<Item> $items`).
+  A non-list array into `list<>` is deprecated; a member without PHPDoc
+  inherits the type of the member it overrides. Also resolved:
+  `Collection<int, Item>` (a concrete class gets the array as first constructor
+  argument; Doctrine's `Collection` an `ArrayCollection`, when doctrine/collections
+  and the Doctrine bridge are installed), `array<Person|Company>` (first member
+  that fits, unordered: prefer a discriminator map), `@var Page<Product>` for
+  `@template` classes.
+- `#[DiscriminatorMap(typeProperty: 'type')]` may omit `mapping`; each child adds
+  itself with `#[DiscriminatorMapType('product', ParentInterface::class)]`.
 - `AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false` throws on unknown keys
   (ignored by default).
 - `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
@@ -49,7 +64,9 @@ abstract class VendorProductSerialization
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws unless the call context has
   `AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION => true` (ignored in
-  `default_context`).
+  `default_context`). `SKIP_INVALID_ATTRIBUTES => true` treats an invalid value
+  as absent.
+- `XmlEncoder` `force_collection: ['person']` always decodes that tag as a list.
 - Custom (de)normalizers read property types with
   `PropertyTypeExtractorInterface::getType()`, a `Symfony\Component\TypeInfo\Type`
   (`symfony-type-info`).
@@ -71,6 +88,9 @@ framework:
 Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
+`framework.request.serializer`/`framework.response.serializer` pick the one for
+`#[MapRequestPayload]`/`#[MapQueryString]` and `#[Serialize]`. `framework.serializer`
+is an alias of the `serializer` root key (SerializerBundle).
 
 ## Controllers
 
@@ -87,11 +107,13 @@ An autoconfigured normalizer joins only the default serializer unless tagged
   mapped as usual.
 
 `#[Serialize]` on an action or class serializes a non-`Response` result in the
-request format (route `format:`/`_format`, default `json`; unsupported: 415):
+request format (route `format:`/`_format`, default `json`; unsupported: 415).
+`map: OrderOutput::class` first maps it with `symfony-object-mapper`;
+`stream: true` writes it with `symfony-json-streamer`:
 
 ```php
 #[Serialize(code: 201, context: ['groups' => ['order:read']])]
 public function create(#[MapRequestPayload] CreateOrder $dto): Order
 ```
 
-https://symfony.com/doc/8.1/serializer.html
+https://symfony.com/doc/8.2/serializer.html
