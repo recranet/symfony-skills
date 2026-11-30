@@ -6,9 +6,8 @@ description: "Read and write large JSON with symfony/json-streamer - StreamWrite
 # symfony/json-streamer
 
 `composer require symfony/json-streamer`. Inject
-`JsonStreamWriter` / `JsonStreamReader`: `StreamWriterInterface` and
-`StreamReaderInterface` have no autowiring alias (the docs' interface
-examples fail).
+`StreamWriterInterface` / `StreamReaderInterface`; the `JsonStreamWriter` and
+`JsonStreamReader` autowiring aliases are deprecated.
 
 ```php
 class OrderRow
@@ -33,6 +32,9 @@ Keep the Serializer for groups, name converters, discriminator maps, circular
 references, `#[MapRequestPayload]`, non-JSON formats, and reading into
 readonly/constructor DTOs.
 
+A controller can return the data instead: `#[Serialize(stream: true)]`
+streams it with the writer (see `symfony-serializer`).
+
 ## Writing
 
 - `write()` returns lazy `\Traversable&\Stringable` chunks; `StreamedResponse`
@@ -45,15 +47,19 @@ readonly/constructor DTOs.
   also needs them writable: `readonly`/`private(set)` throw `Error`.
 - Null values of nullable properties are left out unless the
   `include_null_properties` option is `true`.
-- `framework.json_streamer.default_options` sets options for every call
+- `json_streamer.default_options` (or `framework.json_streamer`) sets options for every call
   (`include_null_properties`, or your own keys, which reach transformers'
   `$options`).
 - Dates are written as RFC 3339; the `date_time_format` and
   `date_time_timezone` options change that (reading too). `DateInterval` is
   an ISO 8601 duration (`date_interval_format`), `DateTimeZone` its name.
-- Other objects (backed enums aside) are written property by property: a
-  `Uuid` or `Ulid` property writes `{}`; give its class a value object
-  transformer.
+- `Uuid`, `Ulid`, `BcMath\Number` and `GMP` are written as strings; the
+  `uid_format` option (`canonical`, `base58`, `base32`, `rfc4122`) sets the UID
+  form. Reading accepts any UID form and returns the version class
+  (`UuidV7`), never a custom subclass.
+- Other objects (backed enums aside) are written property by property: an
+  `AbstractUid` property writes `{}` (type it `Uuid` or `Ulid`); give other
+  classes a value object transformer.
 
 ## Reading
 
@@ -94,8 +100,9 @@ readonly/constructor DTOs.
 ## Generated code
 
 - Code is generated and cached per type in `%kernel.cache_dir%/json_streamer/`,
-  and metadata loaders run only then, so their output must not depend on
-  per-call options. `#[JsonStreamable]` (`asObject:`, `asList:`) pre-generates
+  and metadata loaders run only then, so their output may depend on per-call
+  options only with a `cache_variant` option (`[a-zA-Z0-9_-]+`, its own cache
+  file). `#[JsonStreamable]` (`asObject:`, `asList:`) pre-generates
   `Type::object(X)` and `Type::list(Type::object(X))` at warm-up; other root
   types such as `Type::iterable(...)` are generated on first call.
 - `#[JsonStreamable]` is found by autoconfiguration: classes outside the
@@ -104,4 +111,4 @@ readonly/constructor DTOs.
 `JsonCrawler` (symfony/json-path) on a `fopen()` resource needs json-streamer
 and reads only what a simple path needs.
 
-https://symfony.com/doc/8.1/serializer/streaming_json.html
+https://symfony.com/doc/8.2/serializer/streaming_json.html
