@@ -13,21 +13,25 @@ messages, never setters".
 ## Routing
 
 - Route every message class explicitly in `messenger.yaml`, not with
-  `#[AsMessage]`. An unrouted message is handled synchronously at the dispatch
-  site, like `sync://` but invisible in config; a missing routing entry is a
-  bug. Mail is a message too: `SendEmailMessage` needs its entry (see
-  symfony-mailer).
+  `#[AsMessage]`, including the routes a handler's `transport:` option would
+  add. An unrouted message is handled synchronously at the dispatch site, like
+  `sync://` but invisible in config; a missing routing entry is a bug. Mail is
+  a message too: `SendEmailMessage` needs its entry (see symfony-mailer).
 - A routing value is a transport name or a list of them; the `senders:`
   nesting is deprecated.
 - `sync://`: small, local, pure-DB side effects that must commit atomically
   with their trigger.
 - Async on `doctrine://`: background work, consumed by `messenger:consume`
-  from cron or Supervisor. A failure parked unnoticed in the failure transport
-  is divergence: check `messenger:failed:show` when async side effects seem
-  missing.
-- Never move an in-transaction dispatch to AMQP or Redis: a broker can't join
-  the DB transaction, so the outbox guarantee silently disappears (you'd need
-  an outbox table and relay first).
+  from cron (`--stop-when-empty`) or Supervisor. A failure parked unnoticed in
+  the failure transport is divergence: check `messenger:failed:show` when
+  async side effects seem missing.
+- Never move an in-transaction dispatch to AMQP or Redis without the
+  transport's `outbox` option: a broker can't join the DB transaction, so the
+  outbox guarantee silently disappears.
+  `outbox: 'doctrine://default?queue_name=outbox'` (over the connection the
+  dispatcher writes through; Symfony doesn't check) stores the message inside
+  the transaction in a `<transport>.outbox` transport;
+  `messenger:consume <transport>.outbox` is the relay.
 
 ## Flush ownership
 
@@ -47,6 +51,15 @@ messages, never setters".
 - Routing is part of a handler's contract: write the handler for its routing.
 - Don't add the `doctrine_transaction` bus middleware: it runs on every
   dispatch, at the dispatch site too, and flushes the whole EntityManager.
+  `Symfony\Bridge\Doctrine\Messenger\DoctrineDbalTransactionMiddleware` wraps
+  the handlers in a DBAL transaction without flushing.
+- `doctrine_close_connection` and `doctrine_open_transaction_logger` are
+  deprecated. Their `DoctrineDbal*` replacements and
+  `DoctrineDbalTransactionMiddleware` have no shortcut: register them as
+  services and list their service IDs under the bus `middleware`. Arguments:
+  `@doctrine`, for the logger one then `@logger`, then optional connection
+  names (none = every connection); the transaction one takes a single
+  connection name (default connection if omitted).
 
 ## Sync dispatch preconditions
 
@@ -57,6 +70,11 @@ fully flushed UnitOfWork). A dirty dispatch point is a bug in the dispatch
 point; fix it there, never by rewriting the handler in DQL. The handler is the
 ORM path (setter logic, cascades, the flush that fires onFlush subscribers):
 DQL for the dumb bulk marker, ORM for behavior.
+
+Keep the sync transport a plain `sync://`. Its `retry` option re-runs the
+handler in the dispatcher's EntityManager, and with `failure_transport`
+`dispatch()` returns instead of throwing, so the trigger commits without its
+side effect.
 
 ## Moving a message sync → async
 
@@ -71,6 +89,10 @@ the dispatcher's transaction. A behavioral migration, not a routing edit:
 - [ ] Make it idempotent and race-aware: the doctrine transport redelivers, a
       batched message retries whole, and rows can be deleted or restored
       between dispatch and consumption; skip rows that no longer match.
+      The transport's `inbox: true` option (with
+      `messenger.identity_stamps: true` and `DoctrineDbalTransactionMiddleware`
+      on the inbox connection, not `doctrine_transaction`) skips redelivered
+      messages, not the race guards.
 - [ ] Document the new semantics at the dispatch site: eventual consistency,
       failures retry on their own instead of rolling back the trigger,
       interleaving with work that runs after the commit.
@@ -90,12 +112,19 @@ side effects by invoking it directly with a constructed message.
   receiver can't decode them and they go through the retries to the failure
   transport (`messenger:failed:retry` decodes them again once the class is
   back). Keep the old class until the queue is drained.
-- `#[AsMessageHandler(sign: true)]` HMAC-signs the messages for that handler
-  with `kernel.secret` and refuses unsigned or tampered ones
-  (`InvalidMessageSignatureException`). Symfony's handlers of
-  `RunCommandMessage`, `RunProcessMessage`, `ServiceCallMessage` and
-  `RedispatchMessage` sign by default, so changing `kernel.secret` breaks
-  their pending messages.
+- `sign: true` on a transport HMAC-signs all its messages and refuses
+  unsigned or tampered ones; its failure transport and outbox must sign too.
+  Enable it only on transports with no pending messages. Rotate the secret
+  (default `kernel.secret`) with a list in
+  `framework.messenger.serializer.signing_secret`, new first:
+  `['%env(MESSENGER_SIGNING_SECRET)%', '%kernel.secret%']`.
+- `#[AsMessageHandler(sign: true)]` makes a handler refuse messages without a
+  verified signature; signing per handler on a non-signing transport is
+  deprecated. Symfony's handlers of `RunCommandMessage`, `RunProcessMessage`,
+  `ServiceCallMessage` and `RedispatchMessage` have it: route those messages
+  to a signing transport.
+- `framework.messenger` is an alias of the `messenger` root key
+  (MessengerBundle, shipped by symfony/messenger).
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
-https://symfony.com/doc/8.1/messenger.html
+https://symfony.com/doc/8.2/messenger.html

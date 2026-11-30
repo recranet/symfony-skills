@@ -182,10 +182,10 @@ Rules:
 
 - Route every message explicitly. An unrouted message also runs
   synchronously, but invisibly; a missing routing entry is a bug.
-- Never move an in-transaction dispatch to AMQP or Redis: a foreign broker
-  can't join the transaction, so the outbox guarantee disappears (you'd
-  need an outbox table and relay first). Put a warning comment on the
-  routing block.
+- Never move an in-transaction dispatch to AMQP or Redis without the
+  transport's `outbox` option (see `symfony-messenger`): a foreign broker
+  can't join the transaction, so the outbox guarantee disappears. Put a
+  warning comment on the routing block.
 - Keep handlers on the ORM path; never rewrite a handler in bulk DQL to
   narrow its flush. That would duplicate subscriber logic in SQL. DQL for
   the dumb bulk marker, ORM for behavior.
