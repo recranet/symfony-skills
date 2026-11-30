@@ -5,8 +5,6 @@ description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait,
 
 # symfony/clock
 
-Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
-
 - Services inject `Symfony\Component\Clock\ClockInterface` (a PSR-20 clock)
   and call `$this->clock->now()`, or `use ClockAwareTrait;` and call
   `$this->now()`. Entities and other non-services call the `now()` function

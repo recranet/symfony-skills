@@ -5,8 +5,6 @@ description: Run external processes with symfony/process - Process and PhpProces
 
 # symfony/process
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
 > Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
 > using newer features.
 

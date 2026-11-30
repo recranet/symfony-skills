@@ -5,8 +5,6 @@ description: Doctrine ORM in Symfony - entities, repositories, migrations, query
 
 # Doctrine — entities, migrations, repositories
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
 > Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
 > using newer features.
 
@@ -34,8 +32,6 @@ Configure `DATABASE_URL` in `.env.local`. Then:
 ```sh
 bin/console doctrine:database:create
 ```
-
-(With ddev: `ddev php bin/console …` — applies to every command below.)
 
 ## Minimal example — an entity
 

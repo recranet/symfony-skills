@@ -13,16 +13,14 @@ directory is a named skill (`SKILL.md`, optionally with `references/`), so
 
 ### Core skill
 
-- **`symfony/`** — the hub. Tooling conventions (ddev when present), version
-  gating, project layout, a task index routing every common job to the right
-  reference or companion skill, and a catalog of ~40 components grouped by
-  problem area. On-demand references:
+- **`symfony/`** — the hub. Version gating, project layout, a task index
+  routing every common job to the right reference or companion skill, and a
+  catalog of ~40 components grouped by problem area. On-demand references:
   - `project-layout.md` — directory layout, tooling, autowiring conventions
   - `controllers-and-routing.md` — `#[Route]`, `#[MapRequestPayload]`, `#[MapEntity]`
   - `events.md` — `#[AsEventListener]`, kernel events, custom events
   - `framework-config.md` — the full `framework:` config tree
   - `debugging.md` — debug commands, profiling
-  - `ddev.md` — running everything through ddev, Mailpit, xhprof/XHGui
   - `whats-new-7.4.md` / `whats-new-8.1.md` — version-gated features
 
 ### Component skills
@@ -54,6 +52,7 @@ full when-to-use / install / minimal example / patterns / gotchas guidance:
 | `symfony-process` | Running external processes |
 | `symfony-finder` | Finding / iterating files |
 | `symfony-filesystem` | Filesystem operations, atomic writes |
+| `symfony-ddev` | Running commands through ddev, managed `.env.local`, workers, Mailpit, add-ons, XHGui |
 
 Each skill follows the same shape: when to use, what you need, minimal
 example, common patterns, gotchas, links to the official Symfony docs.
@@ -68,11 +67,8 @@ example, common patterns, gotchas, links to the official Symfony docs.
 
 ## Tooling — ddev when present
 
-If the project has a `.ddev/config.yaml`, Claude will prefix shell commands
-with `ddev` (e.g., `ddev php bin/console make:migration`,
-`ddev composer require lock`). Without ddev, commands run directly on the
-host. Every component skill carries this convention; the full mapping lives
-in `symfony/references/ddev.md`.
+In a project with `.ddev/config.yaml`, the `symfony-ddev` skill runs every PHP,
+Composer and console command in the ddev web container.
 
 ## Installation
 
@@ -105,8 +101,7 @@ Open a Symfony 7.4 or 8.0 project in Claude Code and try one of these:
 - "Make me a console command that backfills user data" — Claude should
   scaffold an `#[AsCommand]` class using `SymfonyStyle`.
 - "Add a Doctrine entity for `Invoice` and a migration" — Claude should run
-  `make:entity` followed by `make:migration`, prefixed with `ddev` if
-  present.
+  `make:entity` followed by `make:migration`.
 
 ## Contributing
 

@@ -12,8 +12,6 @@ composer show symfony/framework-bundle --no-ansi | grep versions
 grep '"symfony/framework-bundle"' composer.json
 ```
 
-(Prefix with `ddev` when the project has `.ddev/config.yaml`.)
-
 - Version **>= 7.4** (or any 8.x) → features below are available.
 - Version **< 7.4** (7.3, 7.2, 6.4 LTS, …) → do **not** use them; fall
   back to the standard patterns in the other reference files.
