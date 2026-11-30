@@ -6,7 +6,7 @@ description: Testing Symfony apps - KernelTestCase, WebTestCase and the test cli
 # Testing
 
 Test tools of other components live in their skills: time (`mockTime()`,
-`ClockMock`) in symfony-clock, commands (`CommandTester`) in symfony-console,
+`ClockMock`) in symfony-clock, commands (`runCommand()`) in symfony-console,
 `MockHttpClient` and `mock_response_factory` in symfony-http-client, email and
 notification assertions in symfony-mailer and symfony-notifier, the test
 database schema in symfony-doctrine.
@@ -20,8 +20,12 @@ database schema in symfony-doctrine.
   `static::getContainer()->set()` then silently revert to the originals. Call
   `$client->disableReboot()` to keep them (services tagged `kernel.reset` are
   still reset: the security token, Doctrine's identity map).
+- A non-shared service is replaced with a closure acting as its factory, not
+  an instance: `set(Mailer::class, fn (): Mailer => $this->createMock(Mailer::class))`.
 - `$client->getSession()` seeds the session before a request: `set()`, then
   `save()`.
+- `assertSessionHasFlashMessage('success', 'Saved.')` reads the flashes of the
+  last request without consuming them: assert before `followRedirect()`.
 - `loginUser($user, 'firewall')` stores the token in the session. On a
   stateless firewall it authenticates only the first request (the token sits
   in the token storage until the kernel resets): send the credentials (e.g.
@@ -64,4 +68,4 @@ right after the request that dispatched.
 </extensions>
 ```
 
-https://symfony.com/doc/7.4/testing.html
+https://symfony.com/doc/8.1/testing.html
