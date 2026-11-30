@@ -36,17 +36,29 @@ if ($input->wasSubmitted()) {
   `getTarget()` is the widget. `InputEvent` comes before focus handling;
   `stopPropagation()` consumes the key. Per widget: `onSubmit()`,
   `onCancel()`, `onChange()`, `onSelect()` or `on(Event::class, ...)`;
-  removing a widget from the tree drops these.
+  they survive removing the widget (only global listeners miss its events
+  while detached); `off(Event::class, $listener)` (or all, without
+  `$listener`) removes them, so keep the closure in a variable.
 
 ## Widgets
 
 - `EditorWidget`: Enter submits, Shift+Enter (Ctrl+J without Kitty) adds a
   line, Ctrl+C is ignored.
-- `SelectListWidget($items, maxVisible: 5)` with `['value' =>, 'label' =>,
-  'description' =>]` items (`setFilter()` matches the start of `value`).
+- `SelectListWidget($items, maxVisible: 5, multiselect: false, keybindings:)`
+  with `['value' =>, 'label' =>, 'description' =>, 'checked' =>]` items
+  (`setFilter()` matches the start of `value`). In multiselect Space toggles
+  and Enter dispatches `MultiSelectEvent` (`onMultiSelect()`), even with
+  nothing checked; `getSelectedItems()`.
   `SettingsListWidget([new SettingItem(id:, label:, currentValue:, values:)])`.
 - `MarkdownWidget` needs `league/commonmark` and `tempest/highlight`.
   `LoaderWidget`/`CancellableLoaderWidget` start stopped: call `start()`.
+- `TabsWidget` (`add($widget->setLabel('Logs'))` or `[new TabItem($id,
+  $label, $widget)]`, `TabPosition`, `onTabChange()`) and
+  `CollapsibleWidget($summary, $content, $expanded = false, $description)`
+  attach only the visible content, so hidden widgets get no focus or input.
+  `KeyBindingWidget` shows the focused widget's first key per action
+  (`setKeybindingLabels([...])` on a widget picks and orders them;
+  `setGlobalKeybindings()` only displays app-wide keys).
 - `ContainerWidget` stacks vertically; `Style(direction: Direction::Horizontal,
   gap:, flex:)`, `flex: 0` = intrinsic width, `1+` = share of the rest.
 - Custom widget: extend `AbstractWidget` and implement `render(RenderContext
@@ -56,8 +68,14 @@ if ($input->wasSubmitted()) {
   Input widgets add `FocusableInterface`, `FocusableTrait`,
   `KeybindingsTrait`, implement `handleInput(string $data): void` and
   override `protected static function getDefaultKeybindings(): array`; match
-  with `$this->getKeybindings()->matches($data, 'action')`. To hold
-  children, extend or wrap `ContainerWidget`: child wiring is internal.
+  with `$this->getKeybindings()->matches($data, 'action')`. Hold children
+  with `$this->attachChild($child)`/`detachChild()` (also in the
+  constructor) and render them with `$this->getContext()->renderWidget(
+  $child, $context)` (`getContext()` is null while detached: return `[]`).
+  `postRender(array $lines, RenderContext $context)` rewrites the finished
+  box (padding and border included; cached like `render()`), with
+  `AnsiUtils::walkCells()` and `sliceToWidth()`.
+  `$tui->getWidgetRect($widget)` gives where it was last drawn.
 
 ## Styling
 
@@ -79,8 +97,10 @@ if ($input->wasSubmitted()) {
   the order added, and the first one added gets the focus; `setFocus()` picks
   another.
 - Key ids: `Key::ENTER`, `'ctrl+c'`, `'shift+enter'`, `'page_up'`,
-  `Key::ctrl('w')`, never raw escape sequences. Ids are not validated: a
-  typo never matches and an unknown modifier (`cmd+s`) matches the bare key.
+  `Key::ctrl('w')`, never raw escape sequences. Unknown keys or modifiers
+  (`cmd+s`, `ctrl+pageup`) throw an `InvalidArgumentException` from
+  `new Keybindings()`. `super`, `hyper` and `meta` only match on
+  Kitty-protocol terminals; the macOS Option key is `alt+`, not `meta+`.
 - Keybindings merge per action: widget defaults < `new Tui(keybindings:)` <
   `new XWidget(keybindings:)`/`setKeybindings()`. An overridden action
   replaces all its default keys.
@@ -93,6 +113,12 @@ if ($input->wasSubmitted()) {
 - Blocking calls (`sleep()`, Process `run()`/`wait()`, PDO) freeze the
   single-threaded UI: use `Amp\async()`, `amphp/process`, `AmpHttpClient` or
   `Amp\delay()` and poll the future in `onTick()`.
+
+- Report state to the terminal (OSC 7501, ignored where unsupported):
+  `$tui->getTerminal()->setProgramStatus(new ProgramStatus(ProgramState::
+  Working, 'Deploying', app: 'deploy'))`. Each report replaces the last, so
+  always pass `app`; report `Done`/`Error` before exiting.
+  `clearProgramStatus(?$id)`.
 
 ## Tests
 
@@ -110,4 +136,4 @@ $this->assertStringContainsString('hello', $screen->getScreen());
 
 Unit-test a widget with `$widget->render(new RenderContext(40, 24))`.
 
-https://symfony.com/doc/8.1/tui/index.html
+https://symfony.com/doc/8.2/tui/index.html
