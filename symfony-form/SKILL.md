@@ -47,22 +47,29 @@ return $this->render('signup.html.twig', ['form' => $flow->getStepForm()]);
   (step input dropped, not validated). Custom buttons: `NextFlowType` etc. with
   `include_if` (step names or a `FormFlowCursor` callable), or `ButtonFlowType`
   with `handler: fn ($data, $button, FormFlowInterface $flow) => ...`.
+  `with_reset: true` on the navigator adds `reset`.
 - Data lives in the session (`data_storage` to change) and replaces the data
   passed to `createForm()` until reset; the key is the type class and form
   name, so give each record its own name (`createNamed`) or `data_storage`. It
   is a copy (entities come back detached: use a DTO). On finish, `auto_reset`
   clears it; `getData()` still has the data.
 - Turbo: render with status 200 first, 422 when invalid, 303 after a valid step.
-- Twig: `form.vars.visible_steps` (`name`, `position`, `is_current_step`, ...).
+- Twig: `form.vars.visible_steps` (`name`, `position`, `is_current_step`, ...);
+  `form_flow_*(form)`: `current_step`, `step_index`, `total_steps`, `steps`,
+  `is_last_step`, `can_move_next`, ...; the counts include skipped steps, so
+  build progress from `visible_steps`.
 
 ## Types
 
 - `CurrencyType` lists only legal tender active today, so stored legacy codes
   fail; `active_at: null, legal_tender: null` lists all (also
   `not_active_at`, `include_undated`).
-- `UrlType`: not setting `default_protocol` is deprecated (`'http'` prepends
-  `http://`); `null` keeps the input as typed.
+- `UrlType` `default_protocol` defaults to `null` (input kept as typed);
+  `'http'` prepends `http://` to input without a scheme.
+- A required, collapsed `ChoiceType` renders its placeholder `hidden`;
+  `placeholder_attr: []` (or `required: false`) restores it.
+- `EntityType` `uid_format`: symfony-uid.
 - Date/time types take `input: 'date_point'`; enum properties guess `EnumType`.
 - `sanitize_html` on text fields: symfony-html-sanitizer.
 
-https://symfony.com/doc/7.4/forms.html
+https://symfony.com/doc/8.1/forms.html
