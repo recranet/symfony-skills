@@ -1,6 +1,6 @@
 ---
 name: symfony-serializer
-description: "Serialize and deserialize with symfony/serializer - groups, context, name converters, named serializers, #[ExtendsSerializationFor] for vendor classes, #[MapRequestPayload]/#[MapQueryString] request DTOs, JSON/XML/CSV. Use whenever a Symfony project converts objects to or from JSON, XML or CSV, or maps a request body to a DTO, even if the user mentions JMS Serializer, json_decode with manual hydration or hand-written toArray()."
+description: "Serialize and deserialize with symfony/serializer - groups, context, name converters, named serializers, #[ExtendsSerializationFor] for vendor classes, #[MapRequestPayload]/#[MapQueryString] request DTOs, #[Serialize] controller results, JSON/XML/CSV. Use whenever a Symfony project converts objects to or from JSON, XML or CSV, or maps a request body to a DTO, even if the user mentions JMS Serializer, json_decode with manual hydration or hand-written toArray()."
 ---
 
 # symfony/serializer
@@ -10,15 +10,17 @@ large JSON is `symfony-json-streamer`.
 
 ## Mapping
 
-- Attributes live in `Symfony\Component\Serializer\Attribute\` (the
-  `Annotation\` aliases are deprecated).
+- Attributes live in `Symfony\Component\Serializer\Attribute\` (`Annotation\`
+  is gone).
 - With a `groups` context, attributes without `#[Groups]` are left out
   (`'groups' => ['*']` takes all). `#[Groups]` on the class adds its groups to
   every property.
 - `ObjectNormalizer` exposes every public `get*()`, `is*()`, `has*()` and
   `can*()` method: a `canEdit()` on an entity is serialized as `edit`. Use
   groups or `#[Ignore]` on the method.
-- A context `FORMAT_KEY` is strict on input; the RFC 3339 default is not.
+- A context `FORMAT_KEY` is strict on input; the RFC 3339 default falls back
+  to the loose `new \DateTimeImmutable($input)`, which is deprecated (pass
+  `FORMAT_KEY => null` to keep it).
   `FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
 - Vendor classes get attributes from an extension class in a directory loaded
   as services; it may only declare members that exist on the target, or the
@@ -40,12 +42,17 @@ abstract class VendorProductSerialization
 - `AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false` throws on unknown keys
   (ignored by default).
 - `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
-  `PartialDenormalizationException` with all type errors (`getErrors()`).
+  `PartialDenormalizationException` with all type errors
+  (`getNotNormalizableValueErrors()`). With `ALLOW_EXTRA_ATTRIBUTES => false`,
+  `COLLECT_EXTRA_ATTRIBUTES_ERRORS => true` adds every unknown key by full path
+  (`getExtraAttributesError()`).
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
-  formats; elsewhere a wrong scalar type throws.
+  formats; elsewhere a wrong scalar type throws unless the call context has
+  `AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION => true` (ignored in
+  `default_context`).
 - Custom (de)normalizers read property types with
   `PropertyTypeExtractorInterface::getType()`, a `Symfony\Component\TypeInfo\Type`
-  (`symfony-type-info`); `getTypes()` is deprecated.
+  (`symfony-type-info`).
 - A custom name converter implements `NameConverterInterface` with the full
   `normalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = [])`
   signature (same for `denormalize()`).
@@ -71,8 +78,20 @@ An autoconfigured normalizer joins only the default serializer unless tagged
   type errors and violations both answer `validationFailedStatusCode` (422, but
   404 for `#[MapQueryString]`). Bodies other than form, JSON and XML (and
   `+json`/`+xml` types) need `acceptFormat:`. Also `validationGroups:`; a list:
-  `#[MapRequestPayload(type: Item::class)] array $items`.
+  `#[MapRequestPayload(type: Item::class)] array $items` or
+  `#[MapRequestPayload] Item ...$items`. `validationGroups:` also takes an
+  `Expression` (`args["user"]`) or a closure; `?UploadedFile` properties
+  receive multipart files.
 - An empty body or query string gives a nullable or defaulted argument `null`
-  or its default; otherwise it is mapped as usual.
+  or its default (`mapWhenEmpty: true` denormalizes `[]`); otherwise it is
+  mapped as usual.
 
-https://symfony.com/doc/7.4/serializer.html
+`#[Serialize]` on an action or class serializes a non-`Response` result in the
+request format (route `format:`/`_format`, default `json`; unsupported: 415):
+
+```php
+#[Serialize(code: 201, context: ['groups' => ['order:read']])]
+public function create(#[MapRequestPayload] CreateOrder $dto): Order
+```
+
+https://symfony.com/doc/8.1/serializer.html
