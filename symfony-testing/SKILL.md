@@ -7,9 +7,9 @@ description: Testing Symfony apps - KernelTestCase, WebTestCase and the test cli
 
 Test tools of other components live in their skills: time (`mockTime()`,
 `ClockMock`) in symfony-clock, commands (`runCommand()`) in symfony-console,
-`MockHttpClient` and `mock_response_factory` in symfony-http-client, email and
-notification assertions in symfony-mailer and symfony-notifier, the test
-database schema in symfony-doctrine.
+`MockHttpClient`, `mock_response_factory` and `#[UseRecord]` HAR replay in
+symfony-http-client, email and notification assertions in symfony-mailer and
+symfony-notifier, the test database schema in symfony-doctrine.
 
 ## Test client
 
@@ -17,9 +17,16 @@ database schema in symfony-doctrine.
   `static::getContainer()`. Calling it after `bootKernel()` throws.
 - The client reboots the kernel before every request but the first, also for
   `followRedirect()`, `submitForm()` and `clickLink()`. Services replaced with
-  `static::getContainer()->set()` then silently revert to the originals. Call
-  `$client->disableReboot()` to keep them (services tagged `kernel.reset` are
-  still reset: the security token, Doctrine's identity map).
+  `static::getContainer()->set()` then silently revert to the originals. Set
+  them in the `configure_container` closure instead, which the client applies
+  after every boot (it takes the DI `ContainerInterface`; not with
+  `insulate()`):
+
+  ```php
+  $gateway = new FakePaymentGateway();
+  $client = static::createClient(['configure_container' =>
+      static fn (ContainerInterface $c) => $c->set(PaymentGateway::class, $gateway)]);
+  ```
 - A non-shared service is replaced with a closure acting as its factory, not
   an instance: `set(Mailer::class, fn (): Mailer => $this->createMock(Mailer::class))`.
 - `$client->getSession()` seeds the session before a request: `set()`, then
@@ -29,10 +36,23 @@ database schema in symfony-doctrine.
 - `loginUser($user, 'firewall')` stores the token in the session. On a
   stateless firewall it authenticates only the first request (the token sits
   in the token storage until the kernel resets): send the credentials (e.g.
-  an `HTTP_AUTHORIZATION` server parameter) with each request instead.
-- Keep the recipe's `when@test` block under `security.password_hashers`
-  (`cost: 4`, `time_cost: 3`, `memory_cost: 10`), or every hash slows the
-  suite down.
+  an `HTTP_AUTHORIZATION` server parameter) with each request instead. Stateless
+  `access_token` firewalls are the exception: the client sends the token with
+  each request (any token handler; the user must exist in the firewall's user
+  provider, if the firewall has one; token attributes such as
+  `AccessTokenAuthenticator::SCOPE_ATTRIBUTE` go in the third argument).
+- The client sends a cookie without `Domain` only to the host that set it:
+  switching from `example.com` to `admin.example.com` drops the session cookie
+  unless `framework.session.cookie_domain` is set.
+- Failed response assertions omit the response body; pass `verbose: true` to
+  see it.
+- `$client->sendWebhook($type, $event, $payload)` posts a webhook signed as its
+  `webhook.routing` entry expects (generic request parser only; pass a
+  `$secret` to test a rejection). `assertWebhookSent($url, $event, $payload)`
+  and `assertWebhookCount()` check those sent through `webhook.transport`.
+- With `framework.test`, password hashers default to the lowest bcrypt/argon2
+  costs and `NotCompromisedPassword` accepts every password (unless
+  `validation.not_compromised_password.enabled: true`).
 
 ## State between tests
 
@@ -41,10 +61,14 @@ database schema in symfony-doctrine.
   `DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension` under `<extensions>` in
   the PHPUnit config. A transaction opened by hand in `setUp()` doesn't
   span the requests: each reboot gets a new connection.
-- `cache.app` and the pools built on it (`cache.rate_limiter`,
-  `cache.scheduler`) are filesystem pools: their contents outlive the test and
-  the run. Rate limits hit in one test fail the next one; clear the pool in
-  `setUp()` or make it an array adapter under `when@test`.
+- With `framework.test`, the kernel shutdown at the end of each test clears
+  the services tagged `kernel.test_state`: Symfony's own state pools built on
+  `cache.app` (rate limiter, scheduler, HTTP client, security, ...) and the
+  HTTP cache store. `cache.app` and your own pools are filesystem pools whose
+  contents outlive the test and the run; tag a service of your own
+  `#[AutoconfigureTag('kernel.test_state', ['method' => 'clear'])]` to clear
+  it too (`keep: true` instead keeps a copy from before each reset until
+  the test ends).
 
 ## Messenger
 
@@ -54,8 +78,10 @@ under `when@test` and assert dispatches with `messenger.transport.async` →
 the message. Test an async handler's side effects by invoking it directly with
 a constructed message.
 
-The kernel resets in-memory transports before each client request: assert
-right after the request that dispatched.
+The kernel resets in-memory transports before each client request, so
+`getSent()` sees only the last request. `assertQueuedMessageCount(1, 'async',
+OrderPlaced::class)` and `getQueuedMessages('async')` (`KernelTestCase`) see
+the messages queued by all requests of the test.
 
 ## PHPUnit
 
@@ -68,4 +94,8 @@ right after the request that dispatched.
 </extensions>
 ```
 
-https://symfony.com/doc/8.1/testing.html
+`KernelTestCase` reads `KERNEL_CLASS`, `APP_ENV` and `APP_DEBUG` from `$_SERVER`
+before `$_ENV`: set them with `<server>` tags in the PHPUnit config, not
+`<env>`, or values exported by the shell win.
+
+https://symfony.com/doc/8.2/testing.html
