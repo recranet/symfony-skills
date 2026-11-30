@@ -1,6 +1,6 @@
 ---
 name: symfony-rate-limiter
-description: Rate limiting with symfony/rate-limiter - fixed window, sliding window, token bucket and compound limiters, per-key limiters, reservations, login throttling. Use whenever a Symfony task involves throttling, quotas, login attempt limits or API rate limits, even if the user proposes counting requests in Redis.
+description: Rate limiting with symfony/rate-limiter - fixed window, sliding window, token bucket and compound limiters, per-key limiters, reservations, the #[RateLimit] controller attribute, login throttling. Use whenever a Symfony task involves throttling, quotas, login attempt limits or API rate limits, even if the user proposes counting requests in Redis.
 ---
 
 # symfony/rate-limiter
@@ -32,14 +32,15 @@ if (!$limit->isAccepted()) {
 }
 ```
 
-- Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`, or name
-  the parameter `$<camelCased name>Limiter`. The `RateLimiterFactory` autowiring
-  aliases are deprecated.
+- Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`;
+  matching by parameter name alone (`$anonymousApiLimiter`) is deprecated.
 - The service id is `limiter.<name>`.
 - `create($key)` gives each key its own state; `create()` without a key makes
   everyone share one.
 - `fixed_window` starts a key's window at its first hit, not at clock
-  boundaries.
+  boundaries. `anchor_at: '2026-01-05 00:00:00 Europe/Amsterdam'` aligns its
+  windows to that calendar point instead (only with an `interval` of at least
+  one month; UTC without a timezone).
 - `token_bucket` is a steady refill plus a burst, not "N per interval".
 - State is stored in `cache.rate_limiter`, a child of `cache.app`: with the
   default filesystem adapter each server counts on its own. Use a shared
@@ -53,6 +54,28 @@ if (!$limit->isAccepted()) {
 - `consume()->ensureAccepted()` throws `RateLimitExceededException`.
 - Outbound: a scoped HTTP client's (see symfony-http-client) and a Messenger
   transport's `rate_limiter: <name>` option.
+
+## Controllers
+
+```php
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
+
+#[RateLimit('global')]
+#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]
+public function resetPassword(): Response
+```
+
+- A rejected request gets a `TooManyRequestsHttpException` (429 with
+  `Retry-After`). Repeatable, and every attribute must pass; on the class it
+  applies to all actions. `methods: ['GET']` also covers `HEAD`.
+- Without `key`, the key is the client IP (an IPv6 client's /64 network) plus
+  the path. Otherwise `key` is a literal string, an `Expression` (`request`,
+  `args`, `this`) or a static closure receiving `(array $args, Request
+  $request, ?object $controller)` (closures in attributes need PHP 8.5).
+- `tokens: 5` consumes 5 per request. An unknown limiter name throws on the
+  request, not at compile time.
+- Checked after the controller arguments are resolved.
 
 ## Login throttling
 
@@ -71,4 +94,4 @@ security:
   `lock_factory` tune its storage; `limiter` takes a custom
   `RequestRateLimiterInterface` service instead.
 
-https://symfony.com/doc/7.4/rate_limiter.html
+https://symfony.com/doc/8.1/rate_limiter.html
