@@ -21,7 +21,6 @@ directory is a named skill (`SKILL.md`, optionally with `references/`), so
   - `events.md` — `#[AsEventListener]`, kernel events, custom events
   - `framework-config.md` — the full `framework:` config tree
   - `debugging.md` — debug commands, profiling
-  - `whats-new-7.4.md` / `whats-new-8.1.md` — version-gated features
 
 ### Component skills
 
