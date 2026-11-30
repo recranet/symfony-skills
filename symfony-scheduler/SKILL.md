@@ -1,145 +1,80 @@
 ---
 name: symfony-scheduler
-description: "Recurring work with symfony/scheduler - #[AsPeriodicTask] and #[AsCronTask], schedules, Messenger integration. Use whenever a Symfony task should run on an interval or cron expression, even if the user asks for a crontab entry."
+description: "Recurring work with symfony/scheduler - #[AsCronTask] and #[AsPeriodicTask], schedule providers, state and locking across workers, sending tasks to Messenger transports. Use whenever a Symfony task should run on an interval or cron expression, even if the user asks for a crontab entry or a cron bundle."
 ---
 
 # symfony/scheduler
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
-
-## When to use
-
-You need to run recurring work — every minute, every hour, every Monday at
-03:00 — from inside the app rather than from system cron.
-
-## Replaces
-
-- `crontab` files pointing at `bin/console <cmd>` for app-internal jobs
-- Custom "scheduled jobs" tables
-- Third-party schedulers (`dragonmantank/cron-expression` wrappers)
-
-## Install
-
-```
-composer require symfony/scheduler
-```
-
-Scheduler runs on top of Messenger — install that too if not present.
-
-## Minimal example
-
-Define a message:
-
 ```php
-final class GenerateDailyReport {}
-```
-
-Define its handler:
-
-```php
-use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-
-#[AsMessageHandler]
-final class GenerateDailyReportHandler
+#[AsPeriodicTask(frequency: '1 hour', schedule: 'feeds', jitter: 60)]
+#[AsCommand('app:feeds:sync')]
+final class SyncFeedsCommand
 {
-    public function __invoke(GenerateDailyReport $msg): void
+    public function __invoke(): int
     {
-        // …
+        return Command::SUCCESS;
     }
 }
 ```
 
-Declare the schedule:
+- On a service (class, or a method; repeatable) the task is a `ServiceCallMessage`
+  (`method:`, `arguments:` as named arguments); on a command a `RunCommandMessage`
+  (`arguments: 'foo --bar=1'` as a CLI string). Other options: `schedule` (default
+  `default`), `jitter` (seconds), `timezone` (cron), `from`/`until` (periodic),
+  `transports`.
+- Cron needs `dragonmantank/cron-expression`. `#` picks a stable value per message to
+  spread load: `# # * * *`, ranges `#(0-7)`, aliases `#hourly`, `#daily`, `#weekly`,
+  `#monthly`, `#midnight` (between 0:00 and 2:59). Hashed day-of-month is 1-28.
+- `every()` takes no comma-separated weekdays (use cron); without `from` the first
+  run is one period after the worker starts.
+- Schedule `<name>` runs only while `messenger:consume scheduler_<name>` runs; its
+  transport is registered automatically.
+- The scheduler worker handles scheduled messages itself, ignoring
+  `framework.messenger.routing`: a slow task delays the rest of the schedule. Send
+  work elsewhere with `transports: 'async'` or `new RedispatchMessage($message,
+  'async')` (transport name required); it then carries a `ScheduledStamp`. The
+  handlers of `ServiceCallMessage`, `RunCommandMessage` and `RedispatchMessage`
+  require signed messages: see symfony-messenger.
+
+## Schedule providers
 
 ```php
-use Symfony\Component\Scheduler\Attribute\AsSchedule;
-use Symfony\Component\Scheduler\RecurringMessage;
-use Symfony\Component\Scheduler\Schedule;
-use Symfony\Component\Scheduler\ScheduleProviderInterface;
-
 #[AsSchedule('default')]
-final class AppSchedule implements ScheduleProviderInterface
+final class DefaultSchedule implements ScheduleProviderInterface
 {
+    // ...
     public function getSchedule(): Schedule
     {
-        return (new Schedule())
-            ->add(
-                RecurringMessage::cron('0 3 * * *', new GenerateDailyReport()),
-                RecurringMessage::every('5 minutes', new HealthCheck()),
-            );
+        return $this->schedule ??= (new Schedule())
+            ->add(RecurringMessage::cron('0 3 * * *', new GenerateDailyReport()))
+            ->stateful($this->cache)
+            ->processOnlyLastMissedRun(true)
+            ->lock($this->lockFactory->createLock('scheduler_default'));
     }
 }
 ```
 
-Run it:
-
-```
-php bin/console messenger:consume scheduler_default -vv
-```
-
-## Common patterns
-
-### Multiple schedules (group jobs)
-
-```php
-#[AsSchedule('reports')]
-final class ReportsSchedule implements ScheduleProviderInterface { /* ... */ }
-
-#[AsSchedule('housekeeping')]
-final class HousekeepingSchedule implements ScheduleProviderInterface { /* ... */ }
-```
-
-Consume each independently:
-
-```
-php bin/console messenger:consume scheduler_reports
-php bin/console messenger:consume scheduler_housekeeping
-```
-
-### Lock to prevent overlapping execution
-
-```php
-return (new Schedule())
-    ->lock($lockFactory->createLock('schedule-default'))
-    ->add(/* … */);
-```
-
-Pair with `symfony/lock` to ensure only one worker runs each tick (important
-when running multiple consumers).
-
-### Catch-up after downtime
-
-```php
-RecurringMessage::cron('@daily', new GenerateDailyReport())
-    ->withJitter(60); // spread across 0-60s to avoid thundering herd
-
-return (new Schedule())
-    ->add(/* … */)
-    ->processOnlyLastMissedRun(); // skip backlog after long downtime
-```
-
-### Stateful schedule (last-run timestamp)
-
-```php
-return (new Schedule())
-    ->stateful($cachePool)
-    ->add(/* … */);
-```
-
-Persists state so a restart doesn't re-fire jobs already executed.
-
-## Gotchas
-
-- The Scheduler is in-process. You still need a long-running worker
-  (`messenger:consume scheduler_<name>`). It is not a replacement for
-  the operating system's cron if no worker is running.
-- Without `->lock()`, running multiple consumers will double-fire jobs.
-- `processOnlyLastMissedRun()` is essential if downtime is possible —
-  otherwise a long outage queues a flood of catch-up messages.
-- Cron expressions use standard 5-field syntax; macros (`@daily`, `@hourly`)
-  are supported.
-
-## Docs
+- One provider per schedule name (a second one throws). Attribute tasks with the same
+  schedule name are added to the provider's schedule, so a provider that only sets
+  `stateful()` and `lock()` gives attribute tasks state and a lock.
+- Build with `add()`: `with()` returns a fresh `Schedule`, dropping a lock or state set
+  before it.
+- Memoize the `Schedule`: `add()`, `remove()`, `removeById()` and `clear()` at runtime
+  restart the trigger heap, but only in the worker process holding that instance.
+- Without `stateful()` a restarted worker forgets the last run: runs missed while it
+  was down are skipped and periodic triggers restart their period. With it every
+  missed run fires, unless `processOnlyLastMissedRun(true)` (the bool is required).
+- Without `lock()` every consumer of `scheduler_<name>` fires every task. The lock
+  covers the whole schedule: one worker generates messages, the others stand by (high
+  availability, not throughput). Its TTL (300 s by default in `createLock()`) must
+  exceed the time to handle all messages due at once, or another worker takes over and
+  runs them again; send long tasks to a transport. Across hosts, lock store and cache
+  must be shared (the default `lock.factory` is host-local, see symfony-lock).
+- `before()`, `after()` and `onFailure()` throw unless the schedule was built with
+  `new Schedule($dispatcher)`, and add the listener to that dispatcher: with the
+  app's `event_dispatcher` it runs for the messages of every schedule.
+  `PreRunEvent::shouldCancel(true)` skips the message, `FailureEvent::shouldIgnore(true)`
+  swallows the error.
+- `debug:scheduler` lists the next runs.
 
 https://symfony.com/doc/7.4/scheduler.html
