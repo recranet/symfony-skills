@@ -14,9 +14,9 @@ Type::array($value, $key);              // value first; also iterable()
 Type::generic(Type::object(Page::class), Type::object(Product::class));
 Type::collection(Type::object(ArrayCollection::class), $value, $key);
 Type::arrayShape(['id' => Type::int(), 'tag' => ['type' => Type::string(), 'optional' => true]]);
+Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
 ```
 
-- `Type::iterable($v, $k, asList: true)` is deprecated: use `Type::list()`.
 - Gone: `isA()`/`is()` (now `isIdentifiedBy()`/`isSatisfiedBy()`),
   `getBaseType()`/`asNonNullable()` (`getWrappedType()`) and `__call()`
   forwarding: unwrap a `NullableType` before `getCollectionValueType()`.
@@ -39,11 +39,7 @@ Type::arrayShape(['id' => Type::int(), 'tag' => ['type' => Type::string(), 'opti
 
 ## PropertyInfo
 
-`getType($class, $property)` returns a TypeInfo `?Type`. `getTypes()`,
-`getTypesFromConstructor()` (extractors' `getTypeFromConstructor()`) and
-`PropertyInfo\Type` are deprecated: its `Type[]` is one union, `isCollection()`
-is `instanceof CollectionType`, class checks are `isIdentifiedBy(Foo::class)`.
-A custom `PropertyTypeExtractorInterface` implements both `getTypes()` and
-`getType()`.
+`getType($class, $property)` (extractors' `getTypeFromConstructor()`) returns a
+TypeInfo `?Type`; a custom `PropertyTypeExtractorInterface` implements `getType()`.
 
-https://symfony.com/doc/7.4/components/type_info.html
+https://symfony.com/doc/8.1/components/type_info.html
