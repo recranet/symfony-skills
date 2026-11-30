@@ -1,128 +1,46 @@
 ---
 name: symfony-mailer
-description: Send email with symfony/mailer - Email and TemplatedEmail, transports and DSNs, async sending via Messenger, Mailpit in dev. Use whenever a Symfony project sends mail, even if the user mentions PHPMailer, SwiftMailer, or a vendor SMTP SDK.
+description: Send email with symfony/mailer - Email and TemplatedEmail, transports and DSNs, failover, async sending via Messenger, mailer test assertions. Use whenever a Symfony project sends mail, even if the user mentions PHPMailer, SwiftMailer, mail() or a vendor email SDK.
 ---
 
 # symfony/mailer
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- Prefer sending mail from user-facing flows asynchronously: route
+  `Symfony\Component\Mailer\Messenger\SendEmailMessage` to an async transport.
+  With Messenger installed, `send()` always dispatches through the bus
+  (`framework.mailer.message_bus`, `false` sends directly); without that route
+  the bus handles it synchronously.
+- Async `send()` returns before delivery: transport errors end up in the
+  worker's retries and failure transport, not in the caller.
+- A queued `TemplatedEmail` is serialized with its `context`: pass scalars or
+  DTOs, not Doctrine entities, or render it first with
+  `BodyRendererInterface::render($email)`.
+- A default `From` goes in `framework.mailer.headers.From`.
+  `envelope.sender` only sets the SMTP envelope sender (bounce address).
+- `envelope.recipients` redirects every email (e.g. under `when@staging`);
+  `envelope.allowed_recipients` (regexes) still get their original copy too.
+- `dkim_signer` (`key: 'file://%kernel.project_dir%/...'`, `domain`,
+  `select`) and `smime_signer` under `framework.mailer` sign every message;
+  API providers usually DKIM-sign themselves. `smime_encrypter` (with a
+  `repository` service) only encrypts emails carrying an `X-SMime-Encrypt`
+  header, and sends unencrypted if any recipient lacks a certificate.
+- Pick a transport per email with
+  `$email->getHeaders()->addTextHeader('X-Transport', 'newsletter')` (a key of
+  `framework.mailer.transports`; the first is the default). The header is
+  stripped before sending.
+- In tests with async routing, emails count as queued:
+  `assertQueuedEmailCount()`, not `assertEmailCount()`.
 
-## When to use
+## DSNs
 
-You need to send email — transactional notifications, password resets, digest
-emails, etc. Supports SMTP, plus transports for SendGrid, Mailgun, Postmark,
-SES, Brevo, and others.
+- `failover(a b)` and `roundrobin(a b)` take `?retry_period=60` (seconds
+  before a failed transport is retried).
+- SMTP options: `require_tls=true`, `auto_tls=false`, `source_ip=0.0.0.0`
+  (`[::]` for IPv6), `verify_peer=0`, `peer_fingerprint=...`.
+- `ses+smtp` behind Messenger needs `?ping_threshold=9`.
+- Microsoft 365 / Exchange Online:
+  `microsoftgraph+api://CLIENT_APP_ID:CLIENT_APP_SECRET@default?tenantId=TENANT_ID`
+  (symfony/microsoft-graph-mailer).
+- URL-encode special characters in user and password.
 
-## Replaces
-
-- PHPMailer
-- SwiftMailer (EOL)
-- Vendor SDKs called purely to send mail (SendGrid, Mailgun PHP SDK, etc.)
-- Raw `mail()` calls
-
-## Install
-
-```
-composer require symfony/mailer
-# transport bridges (pick one):
-composer require symfony/sendgrid-mailer
-composer require symfony/mailgun-mailer
-composer require symfony/amazon-mailer
-```
-
-Set `MAILER_DSN` in `.env` (e.g., `sendgrid+api://KEY@default`).
-
-## Minimal example
-
-```php
-use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\Mailer\MailerInterface;
-
-public function __construct(private MailerInterface $mailer) {}
-
-public function sendWelcome(string $to): void
-{
-    $email = (new TemplatedEmail())
-        ->from('noreply@example.com')
-        ->to($to)
-        ->subject('Welcome!')
-        ->htmlTemplate('emails/welcome.html.twig')
-        ->context(['user' => $to]);
-
-    $this->mailer->send($email);
-}
-```
-
-## Common patterns
-
-### Plain `Email` (no Twig)
-
-```php
-use Symfony\Component\Mime\Email;
-
-$email = (new Email())
-    ->from('noreply@example.com')
-    ->to('alice@example.com')
-    ->subject('Receipt')
-    ->text('Plain body')
-    ->html('<p>HTML body</p>');
-
-$this->mailer->send($email);
-```
-
-### Attachments
-
-```php
-$email->attachFromPath('/path/to/invoice.pdf', 'invoice.pdf', 'application/pdf');
-// or inline:
-$email->embedFromPath('/path/to/logo.png', 'logo');
-// reference in template as <img src="cid:logo">
-```
-
-### Async via Messenger (recommended for any user-facing flow)
-
-In Flex projects `MAILER_DSN` is wired through Messenger automatically if a
-`messenger.transport.async` is configured. Otherwise:
-
-```yaml
-# config/packages/messenger.yaml
-framework:
-    messenger:
-        transports:
-            async: '%env(MESSENGER_TRANSPORT_DSN)%'
-        routing:
-            'Symfony\Component\Mailer\Messenger\SendEmailMessage': async
-```
-
-The mailer then enqueues `SendEmailMessage`; a worker consumes and sends.
-
-### Multiple mailer transports
-
-```yaml
-framework:
-    mailer:
-        transports:
-            main: '%env(MAILER_DSN)%'
-            newsletter: '%env(NEWSLETTER_DSN)%'
-```
-
-Pick at send time:
-
-```php
-$email->getHeaders()->addTextHeader('X-Transport', 'newsletter');
-```
-
-## Gotchas
-
-- `TemplatedEmail` requires `symfony/twig-bundle`.
-- `from()` is mandatory; configure a project-wide default via
-  `framework.mailer.envelope` to avoid setting it everywhere.
-- In dev, use `MAILER_DSN=null://null` to swallow mail, or point at
-  Mailpit/MailHog for inspection.
-- For DKIM/SPF you must configure the transport's account — Symfony just
-  hands the message off.
-
-## Docs
-
-https://symfony.com/doc/7.4/mailer.html
+https://symfony.com/doc/8.1/mailer.html
