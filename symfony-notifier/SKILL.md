@@ -59,11 +59,11 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 ## Bridges
 
 - seven.io (formerly Sms77): `symfony/sevenio-notifier`,
-  `sevenio://API_KEY@default?from=FROM`; the Sms77 bridge is deprecated.
+  `sevenio://API_KEY@default?from=FROM`.
 - Discord bot instead of a webhook: `discord+bot://BOT_TOKEN@default`; each
   message needs `(new DiscordOptions())->recipient($channelId)`.
 - The Firebase bridge calls the legacy FCM API, which Google shut down.
 - LINE Notify was shut down: use LINE Bot,
   `linebot://TOKEN@default?receiver=RECEIVER`.
 
-https://symfony.com/doc/7.4/notifier.html
+https://symfony.com/doc/8.1/notifier.html
