@@ -1,65 +1,45 @@
 ---
 name: symfony-clock
-description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait, MockClock in tests. Use whenever Symfony code needs 'now' (new DateTimeImmutable, time()) or a test needs to control or freeze time.
+description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait, the now() helper, DatePoint and its Doctrine column types, MockClock and ClockSensitiveTrait in tests. Use whenever Symfony code needs the current time (instead of new DateTimeImmutable(), time() or date()) or a test needs to freeze or move time.
 ---
 
 # symfony/clock
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
 
-## When to use
+- Services inject `Symfony\Component\Clock\ClockInterface` (a PSR-20 clock)
+  and call `$this->clock->now()`, or `use ClockAwareTrait;` and call
+  `$this->now()`. Entities and other non-services call the `now()` function
+  (`use function Symfony\Component\Clock\now;`). Never `new \DateTimeImmutable()`,
+  `time()` or `date()` for the current time, and never inject a fixed date.
+- The `clock` service is a `Clock` that delegates to the global clock
+  (`Clock::get()`, a `NativeClock` unless replaced). `now()` and
+  `new DatePoint()` read the same global clock, so mocking it covers all of
+  them; a hand-built `new NativeClock()` is not covered.
+- All of these return `DatePoint`: a final `\DateTimeImmutable` subclass (keep
+  `\DateTimeImmutable` type hints) that throws `\DateMalformedStringException`
+  instead of returning `false`.
+- Relative strings follow the clock only through `DatePoint`: `now('+30 days')`
+  and `new DatePoint('tomorrow')` do, `new \DateTimeImmutable('+30 days')` uses
+  the real time. Comparison constraints (`#[Assert\GreaterThan('today')]`,
+  `Range`, ...) use the real time unless the value is a `DatePoint` (from
+  `now()` or a `date_point` column).
+- Durations: `MonotonicClock` (hrtime based), not differences of `now()`.
 
-Any time you need "now". Reading the clock through a service makes time-
-dependent code testable.
+## Doctrine
 
-## Replaces
-
-- `new \DateTimeImmutable()` / `new \DateTime()` in business logic
-- `time()`, `microtime(true)`
-- Custom "clock" wrappers
-
-## Install
-
-```
-composer require symfony/clock
-```
-
-The `Symfony\Component\Clock\ClockInterface` service is autowired to a
-`NativeClock` by default.
-
-## Minimal example
-
-```php
-use Symfony\Component\Clock\ClockInterface;
-
-public function __construct(private ClockInterface $clock) {}
-
-public function isExpired(\DateTimeImmutable $deadline): bool
-{
-    return $this->clock->now() > $deadline;
-}
-```
-
-## Common patterns
-
-### Global helper (when DI is overkill)
+`date_point` (datetime), `day_point` (date) and `time_point` (time) store a
+`DatePoint` property. Always set the type: on a bare `#[ORM\Column]` the
+schema tools map a `DatePoint` property as `string`.
 
 ```php
-use function Symfony\Component\Clock\now;
-
-$now = now(); // \DateTimeImmutable in the current timezone
+#[ORM\Column(type: 'date_point')]
+private DatePoint $createdAt;
 ```
 
-`now()` reads the same clock as `ClockInterface` — including the mock in
-tests.
-
-### Testing with `MockClock`
+## Tests
 
 ```php
-use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 final class SubscriptionTest extends KernelTestCase
@@ -69,40 +49,22 @@ final class SubscriptionTest extends KernelTestCase
     public function testExpiry(): void
     {
         $clock = self::mockTime('2026-01-01 00:00:00');
-        // … create subscription valid for 30 days …
-
-        $clock->sleep(86_400 * 31); // jump 31 days
+        // ...
+        $clock->sleep(86_400 * 31);
         $this->assertTrue($subscription->isExpired());
     }
 }
 ```
 
-`ClockSensitiveTrait` rewires the container's `ClockInterface` to the mock
-for the test, and restores it afterwards.
-
-### Fixed timezone
-
-```php
-use Symfony\Component\Clock\NativeClock;
-
-$clock = new NativeClock('Europe/Amsterdam');
-$clock->now()->getTimezone()->getName(); // 'Europe/Amsterdam'
-```
-
-### `PSR-20` compatibility
-
-`ClockInterface` extends `Psr\Clock\ClockInterface` — code expecting the PSR
-type works with the Symfony service.
-
-## Gotchas
-
-- Don't inject `\DateTimeImmutable` directly — inject `ClockInterface` and
-  call `now()`. The former is fixed at construction; the latter advances.
-- In tests, `MockClock` only takes effect for services that depend on
-  `ClockInterface`. Code that calls `new \DateTimeImmutable()` directly is
-  unaffected — that's the point.
-- `MockClock::sleep()` is virtual (no real sleep). Use it freely.
-
-## Docs
+- `mockTime()` replaces the global clock with a `MockClock` (also in a plain
+  `TestCase`) and the trait restores it after each test. Without an argument
+  it freezes the current time.
+- `MockClock::sleep()` only moves the clock; `MockClock::modify('+1 month')`
+  also works.
+- `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
+  timezone; `mockTime('2026-01-01')` uses the default timezone.
+- Code that calls `time()`, `date()` or `strtotime()` itself needs the PHPUnit
+  bridge's `ClockMock` (`#[Group('time-sensitive')]`), which does not follow
+  `mockTime()`.
 
 https://symfony.com/doc/7.4/components/clock.html
