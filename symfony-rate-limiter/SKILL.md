@@ -1,130 +1,97 @@
 ---
 name: symfony-rate-limiter
-description: Rate limiting with symfony/rate-limiter - token bucket, fixed and sliding windows, per-user/IP limiters, reservations. Use whenever a Symfony task involves throttling, quotas, login attempt limits, or API rate limits, even if the user proposes counting requests in Redis.
+description: Rate limiting with symfony/rate-limiter - fixed window, sliding window, token bucket and compound limiters, per-key limiters, reservations, the #[RateLimit] controller attribute, login throttling. Use whenever a Symfony task involves throttling, quotas, login attempt limits or API rate limits, even if the user proposes counting requests in Redis.
 ---
 
 # symfony/rate-limiter
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
-
-## When to use
-
-You need to limit how often something can happen — login attempts, API
-calls per user, expensive endpoints, outbound calls to a flaky third-party.
-
-## Replaces
-
-- Hand-rolled "store count + timestamp in Redis" rate limiters
-- Third-party rate-limit packages
-
-## Install
-
-```
-composer require symfony/rate-limiter
-```
-
-## Minimal example
-
 ```yaml
-# config/packages/rate_limiter.yaml
 framework:
     rate_limiter:
         anonymous_api:
-            policy: 'fixed_window'
+            policy: 'fixed_window'   # sliding_window, token_bucket, compound, no_limit
             limit: 100
-            interval: '1 hour'
+            interval: '60 minutes'
+        api_burst:
+            policy: 'token_bucket'
+            limit: 60                # bucket size, i.e. the largest burst
+            rate: { interval: '1 second', amount: 1 }
+        contact_form:
+            policy: 'compound'
+            limiters: [two_per_minute, five_per_hour]
 ```
 
 ```php
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+public function __construct(
+    #[Target('anonymous_api')] private RateLimiterFactoryInterface $limiter,
+) {}
 
-public function __construct(private RateLimiterFactory $anonymousApiLimiter) {}
-
-public function handle(Request $request): Response
-{
-    $limiter = $this->anonymousApiLimiter->create($request->getClientIp());
-    if (false === $limiter->consume()->isAccepted()) {
-        return new Response('Too many requests', 429);
-    }
-    // ... handle the request
+$limit = $this->limiter->create($request->getClientIp())->consume();
+if (!$limit->isAccepted()) {
+    // $limit->getRetryAfter(), $limit->getRemainingTokens()
 }
 ```
 
-The factory service id is `limiter.<name>`; autowire by parameter name
-`<name>Limiter`.
+- Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`;
+  matching by parameter name alone (`$anonymousApiLimiter`) is deprecated.
+- The service id is `limiter.<name>`.
+- `create($key)` gives each key its own state; `create()` without a key makes
+  everyone share one.
+- `fixed_window` starts a key's window at its first hit, not at clock
+  boundaries. `anchor_at: '2026-01-05 00:00:00 Europe/Amsterdam'` aligns its
+  windows to that calendar point instead (only with an `interval` of at least
+  one month; UTC without a timezone).
+- `token_bucket` is a steady refill plus a burst, not "N per interval".
+- State is stored in `cache.rate_limiter`, a child of `cache.app`: with the
+  default filesystem adapter each server counts on its own. Use a shared
+  `cache.app`, or set `cache_pool` or `storage_service` per limiter.
+  `lock_factory` defaults to `auto` (`lock.factory` when symfony/lock is
+  installed; `null` disables locking).
+- `consume()` never waits. `reserve(1, maxTime: 5.0)` takes the tokens at once
+  and returns a `Reservation` to `wait()` on; it throws
+  `MaxWaitDurationExceededException` when the wait would exceed `maxTime`.
+  Compound limiters throw `ReserveNotSupportedException` on `reserve()`.
+- `consume()->ensureAccepted()` throws `RateLimitExceededException`.
+- Outbound: a scoped HTTP client's (see symfony-http-client) and a Messenger
+  transport's `rate_limiter: <name>` option.
 
-## Common patterns
-
-### Policies
-
-- `fixed_window` — N events per interval, resets at interval boundary. Simple.
-- `sliding_window` — N events in any rolling interval. Smoother.
-- `token_bucket` — burst-capable, refill at a steady rate.
-- `no_limit` — allow always (handy for env-conditional configs).
-
-```yaml
-framework:
-    rate_limiter:
-        api_burst:
-            policy: 'token_bucket'
-            limit: 60
-            rate: { interval: '1 second', amount: 1 }
-```
-
-### Consume multiple tokens
-
-```php
-$limiter->consume(5); // costs 5 tokens (e.g., expensive operation)
-```
-
-### Reserve (wait for slot)
+## Controllers
 
 ```php
-$reservation = $limiter->reserve(tokens: 1, maxTime: 5.0);
-$reservation->wait(); // sleeps up to 5s if rate limit would otherwise reject
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
+
+#[RateLimit('global')]
+#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]
+public function resetPassword(): Response
 ```
 
-Useful for outbound calls where you want backpressure rather than failure.
+- A rejected request gets a `TooManyRequestsHttpException` (429 with
+  `Retry-After`). Repeatable, and every attribute must pass; on the class it
+  applies to all actions. `methods: ['GET']` also covers `HEAD`.
+- Without `key`, the key is the client IP (an IPv6 client's /64 network) plus
+  the path. Otherwise `key` is a literal string, an `Expression` (`request`,
+  `args`, `this`) or a static closure receiving `(array $args, Request
+  $request, ?object $controller)` (closures in attributes need PHP 8.5).
+- `tokens: 5` consumes 5 per request. An unknown limiter name throws on the
+  request, not at compile time.
+- Checked after the controller arguments are resolved.
 
-### Custom storage (defaults to cache pool)
-
-```yaml
-framework:
-    rate_limiter:
-        login:
-            policy: 'fixed_window'
-            limit: 5
-            interval: '15 minutes'
-            cache_pool: 'cache.app'  # or a dedicated pool
-```
-
-### Login throttling
-
-Symfony's security layer integrates directly:
+## Login throttling
 
 ```yaml
-# config/packages/security.yaml
 security:
     firewalls:
         main:
             login_throttling:
-                max_attempts: 5
-                interval: '15 minutes'
+                max_attempts: 5        # default 5
+                interval: '15 minutes' # default '1 minute'
 ```
 
-This uses a built-in limiter — no manual wiring needed.
+- Needs symfony/rate-limiter. The default limiter combines two fixed windows:
+  `max_attempts` per username and IP, and `5 * max_attempts` per IP.
+- `cache_pool` (default `cache.rate_limiter`), `storage_service` and
+  `lock_factory` tune its storage; `limiter` takes a custom
+  `RequestRateLimiterInterface` service instead.
 
-## Gotchas
-
-- The factory creates per-key limiters. Pass a stable key (user id, IP,
-  email). Without a key, all consumers share one bucket.
-- `consume()` is non-blocking. To wait, use `reserve()` + `wait()`.
-- Token-bucket limits are about steady rate + burst, not "N per interval".
-  Use `fixed_window` or `sliding_window` if you want the latter semantics.
-- The cache pool must be shared across processes for the limit to be
-  cluster-wide. The default Flex pool is fine.
-
-## Docs
-
-https://symfony.com/doc/7.4/rate_limiter.html
+https://symfony.com/doc/8.1/rate_limiter.html
