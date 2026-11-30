@@ -13,8 +13,7 @@ messages.
 
 ## Versions and ORM 3
 
-- Symfony 7.4 runs with DoctrineBundle 2 (ORM 2 or 3, DBAL 3 or 4) or
-  DoctrineBundle 3 (PHP 8.4, ORM 3.4+, DBAL 4). Write ORM 3 / DBAL 4 code.
+- Symfony 8 runs with DoctrineBundle 3: PHP 8.4, ORM 3.4+, DBAL 4.3+.
 - Mapping is attributes (or XML); annotation and YAML mapping are gone.
 - `flush()` and `clear()` take no arguments and act on the whole
   UnitOfWork; `merge()` throws; `Query::iterate()` is `toIterable()`; entity
@@ -22,10 +21,9 @@ messages.
 - A failed `flush()` rolls back and closes the EntityManager: every later
   call throws "The EntityManager is closed" until
   `ManagerRegistry::resetManager()`. Don't catch and carry on with it.
-- PHP 8.4 with ORM 3.4+: set `doctrine.orm.enable_native_lazy_objects: true`
-  and remove `auto_generate_proxy_classes`, `proxy_dir` and
-  `proxy_namespace` (deprecated in that setup). DoctrineBundle 3 always uses
-  native lazy objects and has none of these keys.
+- Proxies are native PHP 8.4 lazy objects: `doctrine.yaml` has no
+  `auto_generate_proxy_classes`, `proxy_dir` or `proxy_namespace`, and
+  setting `enable_native_lazy_objects` is deprecated.
 - PostgreSQL with DBAL 4: `#[ORM\GeneratedValue]` (AUTO) makes IDENTITY
   columns, not SERIAL/sequences, so on an older schema `make:migration`
   alters the id columns.
@@ -88,16 +86,17 @@ public function __construct()
 
 - `{id}` in the route resolves with `find()`. Any other property needs
   explicit mapping: `#[Route('/product/{slug:product}')]` or
-  `#[MapEntity(mapping: ['slug' => 'slug'])]`. Matching every route wildcard
-  to entity fields (auto-mapping) is deprecated. With DoctrineBundle 2 set
-  `doctrine.orm.controller_resolver.auto_mapping: false`; DoctrineBundle 3
-  only allows `false` and deprecates setting it.
+  `#[MapEntity(mapping: ['slug' => 'slug'])]`; route wildcards are not
+  matched to entity fields automatically. Don't set
+  `doctrine.orm.controller_resolver.auto_mapping` (deprecated).
 - A nullable argument gets `null` instead of a 404; `message:` replaces the
   404 text in dev only.
 - Custom lookup: `#[MapEntity(expr: 'repository.findOneBySlug(slug)')]`
   (ExpressionLanguage; `repository`, `request` and route parameters are
   variables). An expression returning a list needs `class:` and an
   `iterable` argument.
+- Console commands resolve entities the same way
+  (`#[Argument, MapEntity]`): see `symfony-console`.
 
 ## Listeners and validation
 
@@ -108,4 +107,4 @@ public function __construct()
 - `#[UniqueEntity('email')]` is a class-level constraint from the bridge;
   `repositoryMethod:` for a custom lookup.
 
-https://symfony.com/doc/7.4/doctrine.html
+https://symfony.com/doc/8.1/doctrine.html
