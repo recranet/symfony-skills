@@ -22,8 +22,8 @@ Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
 - Relative strings follow the clock only through `DatePoint`: `now('+30 days')`
   and `new DatePoint('tomorrow')` do, `new \DateTimeImmutable('+30 days')` uses
   the real time. Comparison constraints (`#[Assert\GreaterThan('today')]`,
-  `Range`, ...) use the real time unless the value is a `DatePoint` (from
-  `now()` or a `date_point` column).
+  `Range`, ...) resolve relative strings against the `clock` service (so
+  `mockTime()` covers them).
 - Durations: `MonotonicClock` (hrtime based), not differences of `now()`.
 
 ## Doctrine
@@ -67,4 +67,4 @@ final class SubscriptionTest extends KernelTestCase
   bridge's `ClockMock` (`#[Group('time-sensitive')]`), which does not follow
   `mockTime()`.
 
-https://symfony.com/doc/7.4/components/clock.html
+https://symfony.com/doc/8.1/components/clock.html
