@@ -16,8 +16,8 @@ description: File and path operations with symfony/filesystem - Filesystem (mkdi
   `overwriteNewerFiles: true` always copies.
 - `mirror($src, $dst, null, ['override' => true, 'delete' => true])`:
   `override` lifts the same rule, `delete` removes target files missing in the
-  source. Symlinks are recreated as links unless `copy_on_windows => true`
-  (on every OS), which copies their targets.
+  source. Symlinks are recreated as links unless `follow_symlinks => true`,
+  which copies their targets (`copy_on_windows` is its deprecated name).
 - `Path::join('/var/www', '/etc', 'a.ini')` is `/var/www/etc/a.ini`.
   `Path::canonicalize()` resolves `.`/`..` and `~` without touching the disk.
 - Use `Path::makeRelative()`/`makeAbsolute()`, not
@@ -25,4 +25,4 @@ description: File and path operations with symfony/filesystem - Filesystem (mkdi
 - `Path::isBasePath($base, $path)` for "is inside" checks (`/base` vs
   `/basefoo`).
 
-https://symfony.com/doc/7.4/components/filesystem.html
+https://symfony.com/doc/8.1/components/filesystem.html
