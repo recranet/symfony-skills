@@ -19,6 +19,7 @@ description: Find and iterate files with symfony/finder - name, path, content, d
   anywhere; a leading `/` matches nothing.
 - `path('data')` and `notPath()` match a substring of the relative pathname
   (so also `metadata/`), or take a regex. Use `/` as separator on every OS.
+  `useUnixPaths()` returns paths with `/` on Windows too.
 - Glob bracket negation is not supported: `[!a]` and `[^a]` match `!`/`^` or
   `a`. Use a regex in `name()` instead.
 - `filter($closure, prune: true)` does not descend into directories the
@@ -26,4 +27,4 @@ description: Find and iterate files with symfony/finder - name, path, content, d
 - Overlapping `in()`/`append()` sources collide on keys: use
   `iterator_to_array($finder, false)`.
 
-https://symfony.com/doc/7.4/components/finder.html
+https://symfony.com/doc/8.1/components/finder.html
