@@ -17,8 +17,17 @@ framework:
                 caching: true              # CachingHttpClient on the cache.http_client pool
 ```
 
+- `framework.http_client` is an alias of the `http_client` root key
+  (HttpClientBundle, shipped by symfony/http-client).
 - Autowire a scoped client with `#[Target('github.client')]`; matching by
   parameter name alone is deprecated.
+- Repeated fields (`?tag=a&tag=b`, several files under one name): pass
+  `query` or `body` as a list of single-entry arrays,
+  `[['tag' => 'a'], ['tag' => 'b']]`, so allow-list forwarded user input.
+- Redirects from `https://` to `http://` are not followed: the 3xx response
+  is returned, with the target in `getInfo('redirect_url')`.
+- `http_version: '2.0'` forces HTTP/2 with no HTTP/1.1 fallback; leave unset
+  to negotiate.
 - A response whose status is never read throws on destruct for 3xx-5xx
   (after redirects): call `getStatusCode()` or read the body, or pass `false`
   to `getContent()`/`toArray()` to handle error statuses yourself.
@@ -32,7 +41,26 @@ framework:
 - A third-party SDK that needs Guzzle: give it
   `new GuzzleHttp\Client(['handler' => new GuzzleHttpHandler($httpClient)])`
   with the injected (scoped) client. Without an argument the handler uses
-  `HttpClient::create()`, bypassing framework config and mocks.
+  `HttpClient::create()`, bypassing framework config, mocks and recording.
+
+## Recording in tests
+
+With `framework.test` on, every client is wrapped in a `RecorderHttpClient`
+(`http_client.recorder: false` disables it). It acts only in tests marked
+`#[UseRecord]` (`Symfony\Bridge\PhpUnit\Attribute\UseRecord`, needs the
+`Symfony\Bridge\PhpUnit\SymfonyExtension` PHPUnit extension): they replay
+`<TestClass>/<testMethod>.har` next to the test file, and a request missing
+from it fails without reaching the network.
+
+- Record with `SYMFONY_HTTP_RECORDER=missing` (only missing requests) or
+  `record` (overwrite all); review and commit the `.har` files.
+  `passthrough` makes real requests.
+- Requests match by method, URL and body. Credentials (auth headers, cookies,
+  token/password/secret fields) are masked; add names with
+  `http_client.recorder.redact`, exempt them with
+  `http_client.recorder.redact_except`.
+- Only responses whose body was read entirely are recorded
+  (`getContent(false)` for error responses).
 
 ## Response caching
 
@@ -44,7 +72,7 @@ default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
 - It follows the response's cache headers: only `GET`/`HEAD` without body or
   `Range`, and a response without `max-age`, `s-maxage`, `Expires` or
   `Last-Modified` is revalidated on every request. To cache an API that sends
-  no cache headers, wrap the call in a cache pool `get()` instead.
+  no cache headers, set `extra.cache_policy` on the request (below).
 - `shared: true` skips responses to requests with an `Authorization` header
   (`auth_bearer`, `auth_basic`) unless the response is `public`, has
   `s-maxage` or `must-revalidate`, and responses that are `private` or set
@@ -52,4 +80,20 @@ default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
 - A response is stored only once its body has been read entirely.
 - `extra.no_cache: true` on a request bypasses the cache.
 
-https://symfony.com/doc/8.1/http_client.html
+```php
+use Symfony\Component\HttpClient\CachePolicy;
+
+$response = $this->catalogClient->request('GET', 'products/new', [
+    // also receives int $statusCode and array $headers (lowercase names => lists of values)
+    'extra' => ['cache_policy' => fn (CachePolicy $policy) => $policy
+        ->tag('new-products')   // invalidateTags(['new-products']) on the cache_pool
+        ->expiresAfter(3600),   // fresh for 1h whatever the headers say, even no-store; max_ttl still caps
+    ],
+]);
+```
+
+`$policy->tagFromBody(fn (string $body): array => [...])` derives tags from
+the body (needs the default `buffer: true`); on revalidation the
+`cache_policy` callable runs again (not `tagFromBody`) and can only add tags.
+
+https://symfony.com/doc/8.2/http_client.html
