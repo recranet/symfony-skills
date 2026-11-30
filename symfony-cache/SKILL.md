@@ -5,8 +5,6 @@ description: Cache expensive work with symfony/cache - pools, cache contracts, s
 
 # symfony/cache
 
-Prefix shell commands with `ddev` when `.ddev/config.yaml` exists.
-
 - Use `CacheInterface::get($key, $callback)` (compute on miss, with stampede
   protection) rather than PSR-6 `getItem()`/`save()`.
 - Keys must not contain `{}()/\@:`; `"rate:$from"` throws. Use `.` or `_`.

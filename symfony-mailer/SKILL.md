@@ -5,8 +5,6 @@ description: Send email with symfony/mailer - Email and TemplatedEmail, transpor
 
 # symfony/mailer
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
 > Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
 > using newer features.
 
@@ -121,9 +119,7 @@ $email->getHeaders()->addTextHeader('X-Transport', 'newsletter');
 - `from()` is mandatory; configure a project-wide default via
   `framework.mailer.envelope` to avoid setting it everywhere.
 - In dev, use `MAILER_DSN=null://null` to swallow mail, or point at
-  Mailpit/MailHog for inspection. ddev bundles Mailpit by default — see
-  the `symfony` skill's `references/ddev.md` for the DSN and how to open
-  its UI.
+  Mailpit/MailHog for inspection.
 - For DKIM/SPF you must configure the transport's account — Symfony just
   hands the message off.
 

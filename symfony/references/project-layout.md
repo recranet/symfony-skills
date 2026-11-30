@@ -51,32 +51,8 @@ how to run commands, and which conventions apply.
 ├── .env.local                # gitignored, dev overrides
 ├── .env.test
 ├── composer.json
-├── symfony.lock              # Flex
-└── .ddev/                    # present when using ddev
+└── symfony.lock              # Flex
 ```
-
-## Tooling — ddev when present
-
-The presence of `.ddev/config.yaml` means commands run inside the ddev
-container:
-
-```sh
-ddev php bin/console make:migration
-ddev php bin/console doctrine:migrations:migrate
-ddev composer require lock
-ddev composer install
-ddev php bin/console cache:clear
-```
-
-Without ddev, run the same commands directly on the host:
-
-```sh
-php bin/console make:migration
-composer require lock
-```
-
-If the Symfony CLI is installed, `symfony console …` and `symfony composer
-…` are interchangeable equivalents.
 
 ## Conventions to rely on
 
