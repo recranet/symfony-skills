@@ -21,8 +21,18 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   `ArrayParameterType::STRING`).
 - `Uuid::isValid($s)` accepts only the RFC 4122 form; pass a format to accept
   others: `Uuid::isValid($s, Uuid::FORMAT_BASE_58 | Uuid::FORMAT_RFC_4122)`
-  (or `Uuid::FORMAT_ALL`). `fromString()` accepts every format and throws
-  `InvalidArgumentException` on invalid input.
+  (or `Uuid::FORMAT_ALL`). `Ulid::isValid($s)` accepts only base32 and takes the
+  same kind of mask (`Ulid::FORMAT_*`). `fromString()` accepts every format and
+  throws `InvalidArgumentException` on invalid input.
+- To expose UUIDv7 keys without their creation time, inject
+  `Uuid47Transformer` (needs ext-sodium): `encode(UuidV7): UuidV4` on the way
+  out, `decode(UuidV4): UuidV7` on the way in. Its key defaults to
+  `kernel.secret`; set `framework.uid.uuid47_secret` (16+ bytes) so rotating the
+  app secret doesn't break ids already handed out. A wrong key decodes to a
+  different UUIDv7 without an error.
+- `EntityType` renders a UID id as RFC 4122 (UUID) or base32 (ULID) choice
+  value; its `uid_format` option (`base32`, `base58`, `binary`, `hex`,
+  `rfc4122`) picks another.
 - The `uuid:generate`, `uuid:inspect`, `ulid:generate` and `ulid:inspect`
   commands are not registered by default; register
   `Symfony\Component\Uid\Command\{Generate,Inspect}{Uuid,Ulid}Command` as
@@ -38,4 +48,4 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   doesn't match the requested kind; `nameBased()` must get the exact UUID for
   that namespace and name, `timeBased()->create($time)` one carrying `$time`.
 
-https://symfony.com/doc/7.4/components/uid.html
+https://symfony.com/doc/8.1/components/uid.html
