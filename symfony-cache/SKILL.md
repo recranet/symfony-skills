@@ -33,8 +33,8 @@ framework:
                 default_lifetime: 3600
 ```
 
-- Autowire with `#[Target('app.product.cache')]`, or by the camelCased full
-  pool name: `TagAwareCacheInterface $appProductCache` (not `$productCache`).
+- Autowire with `#[Target('app.product.cache')]`; matching by parameter name
+  alone is deprecated.
 - `invalidateTags()` needs `tags: true` and the `TagAwareCacheInterface` type.
   Plain `cache.adapter.redis` + `tags: true` gives the generic
   `TagAwareAdapter`. `cache.adapter.redis_tag_aware` and
@@ -58,8 +58,4 @@ $userCache = $this->cache->withSubNamespace(sprintf('v1-user-%d', $user->getId()
 $userCache->get('dashboard', fn (ItemInterface $item): array => $this->build($user));
 ```
 
-## Deprecations
-
-- `CouchbaseBucketAdapter` is deprecated; use `CouchbaseCollectionAdapter`.
-
-https://symfony.com/doc/7.4/cache.html
+https://symfony.com/doc/8.1/cache.html
