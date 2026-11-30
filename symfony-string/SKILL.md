@@ -9,7 +9,10 @@ description: Unicode-safe string handling with symfony/string - u()/b() strings,
   (default) cuts mid-word and the ellipsis counts in the length; `WordBefore`
   stays within it only with a one-character ellipsis like `…`; `WordAfter`
   finishes the word and may exceed the length.
-- `pascal()`, `kebab()` exist; `localeLower('tr')`/`localeUpper()`/`localeTitle()` apply locale rules.
+- `pascal()`, `kebab()` exist; `localeLower('tr')`/`localeUpper()`/`localeTitle()` apply locale rules. A
+  trailing regex converts only the matches, passed positionally (not named):
+  `upper('/^./')`, `title(false, '/\b./')`, `localeUpper('tr', '/^./')`.
+- `UnicodeString` `trim*()`/`endsWith()` match whole graphemes: `u("a\r\n")->trimEnd("\n")` keeps the CRLF.
 - Slugs: inject `SluggerInterface` (`AsciiSlugger`, locale follows the request,
   else `kernel.default_locale`), not `u()->ascii()`.
   - `slug()` keeps the case: `$slugger->slug($title)->lower()`. Third argument
@@ -23,4 +26,4 @@ description: Unicode-safe string handling with symfony/string - u()/b() strings,
   convert to and from short codes (also gitlab, slack, text); Twig
   `'I like :kiwi:'|emojify`.
 
-https://symfony.com/doc/8.1/string.html
+https://symfony.com/doc/8.2/string.html
