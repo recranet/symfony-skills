@@ -1,6 +1,6 @@
 ---
 name: symfony-console
-description: "Console commands with symfony/console - invokable #[AsCommand] classes, #[Argument]/#[Option]/#[MapInput] input mapping, #[Ask]/#[AskChoice]/#[Interact] prompts, method-based commands, value resolvers (services, entities, dates in __invoke()), SymfonyStyle, LockableTrait, signals, runCommand() tests. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint or backfill script in a Symfony project, instead of a standalone PHP script."
+description: "Console commands with symfony/console - invokable #[AsCommand] classes, #[Argument]/#[Option]/#[MapInput] input mapping, #[Ask]/#[AskChoice]/#[Interact] prompts, method-based commands, sub-commands (`app user create`), value resolvers (services, entities, dates in __invoke()), SymfonyStyle, LockableTrait, signals, runCommand() tests. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint or backfill script in a Symfony project, instead of a standalone PHP script."
 ---
 
 # symfony/console
@@ -12,7 +12,10 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
   subclass runs its `__invoke()` only when it does not override `execute()`.
 - Full-screen interactive terminal apps: use the `symfony-tui` skill.
 - `name`, `description`, `help`, `usages`, `aliases` and `hidden` go in
-  `#[AsCommand]` (keeps the command lazy), not in `configure()`.
+  `#[AsCommand]` (keeps the command lazy), not in `configure()`. Options the
+  code reads from `InputInterface` go in `options: [new InputOption(...)]`.
+- Commands start with the `framework.default_locale` locale, not php.ini's
+  `intl.default_locale`.
 - Never `exit()`: return the exit code.
 
 ## Input
@@ -50,7 +53,10 @@ final class ExportOrdersCommand
 - Types: `string`, `int`, `float`, `bool`, `array` and backed enums (invalid
   values fail with the list of valid ones; the cases become completions),
   plus the types of the value resolvers below. Defaults may be objects
-  (`Format::Csv`, `new DatePoint('-1 week')`).
+  (`Format::Csv`, `new DatePoint('-1 week')`). An `array` of enums needs the
+  item type in PHPDoc (`@param list<Format> $formats`, `@var Format[]`).
+- `#[Option(hidden: true)]` leaves an option out of help and completion (still
+  accepted); `deprecated: true` warns on stderr when it is passed.
 - `#[Ask]` prompts for a missing value: only on required arguments (optional
   ones throw), yes/no for `bool`, `hidden: true` for secrets, skipped with
   `--no-interaction`.
@@ -60,7 +66,8 @@ final class ExportOrdersCommand
   multi-select (no default then).
 - `Symfony\Component\Console\Input\File\InputFile` with `#[Argument, Ask(...)]`
   takes a path, or an image pasted in terminals that support it
-  (`isTempFile()`, `move()`, `getMimeType()`).
+  (`isTempFile()`, `move()`, `getMimeType()`). `InputFile ...$files` or an
+  `array` with `@param InputFile[]` takes several.
 
 ## Value resolvers
 
@@ -135,9 +142,21 @@ final class UserCommands
 - Method names and aliases are relative to the class-level name; repeating the
   prefix (`app:user:create`) throws. Without a class-level attribute, methods
   use full names. A `Command` subclass can't declare method-level commands.
-- The class-level attribute only sets the prefix, unless the class has
-  `__invoke()` (then that is the `app:user` command). `hidden: true` on it
-  hides all methods.
+- The class-level attribute registers `app:user`: `__invoke()` if the class
+  has one, otherwise a parent command that lists its sub-commands (its
+  `options:` are the parent's options). `hidden: true` on it hides all methods.
+
+## Sub-commands
+
+- Every `a:b:c` name also runs as `a b c`; each level parses its own options
+  (`docker --context=prod compose up --detach`), and sub-commands do not
+  inherit their parent's options; read them via a `CommandChain $chain`
+  parameter: `$chain->getInput('docker')?->getOption('context')`.
+- A word that names a registered sub-command runs it instead of filling the
+  parent's argument: with `app:import` and `app:import:users` registered,
+  `app:import users` runs `app:import:users`. Use `app:import -- users` to pass
+  it as the argument.
+- `list` shows only the parent line; `list app` or `--raw` shows all.
 
 ## Calling another command
 
@@ -162,11 +181,16 @@ console events). Run `cache:clear`/`cache:warmup` in a separate process.
   It locks per server (semaphore or flock, shared by every project on that
   server); for another store assign `$this->lockFactory = $lockFactory;` in the
   constructor (no promoted property: the trait declares it).
-- Expiring stores (e.g. Redis) release the lock after 300 seconds.
+- A lock resource named `console` (`lock: {resources: {console: ...}}`, e.g. a
+  Redis DSN) is autowired via `setLockFactory()`; a `$this->lockFactory` set
+  in the constructor wins.
+- Expiring stores (e.g. Redis) release the lock after 300 seconds; pass a TTL
+  for longer runs: `$this->lock(null, false, 3600)`.
 - On a signal (SIGINT, SIGTERM, SIGQUIT, SIGUSR1/2) the command stops with
-  exit code `0` unless a `ConsoleEvents::SIGNAL` listener or the command
-  changes it. To clean up or stop gracefully, implement
-  `SignalableCommandInterface`
+  exit code 128 + the signal number (`130` for SIGINT, `143` for SIGTERM)
+  unless a `ConsoleEvents::SIGNAL` listener or the command changes it; under
+  systemd, handle SIGTERM or set `SuccessExitStatus=143`. To clean up or stop
+  gracefully, implement `SignalableCommandInterface`
   (`getSubscribedSignals(): array`,
   `handleSignal(int $signal, int|false $previousExitCode = 0): int|false`,
   return `false` to keep running).
@@ -183,4 +207,4 @@ $this->assertCommandIsSuccessful($result); // also assertCommandFailed(), assert
 `CommandTester` does not dispatch console events; use `ApplicationTester`
 (with `setAutoExit(false)`) for that.
 
-https://symfony.com/doc/8.1/console.html
+https://symfony.com/doc/8.2/console.html
