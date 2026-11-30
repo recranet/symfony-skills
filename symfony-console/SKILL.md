@@ -1,200 +1,186 @@
 ---
 name: symfony-console
-description: "Console commands with symfony/console - #[AsCommand], arguments and options, SymfonyStyle, exit codes, CommandTester. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint, or backfill script in a Symfony project."
+description: "Console commands with symfony/console - invokable #[AsCommand] classes, #[Argument]/#[Option]/#[MapInput] input mapping, #[Ask]/#[AskChoice]/#[Interact] prompts, method-based commands, value resolvers (services, entities, dates in __invoke()), SymfonyStyle, LockableTrait, signals, runCommand() tests. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint or backfill script in a Symfony project, instead of a standalone PHP script."
 ---
 
-# Console commands
+# symfony/console
 
-> If the project contains `.ddev/config.yaml`, prefix every shell command
-> with `ddev` (full mapping in the `symfony` skill's `references/ddev.md`).
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- Write a command as a class with `#[AsCommand]` and an `__invoke()` that
+  returns an `int` (`Command::SUCCESS`, `FAILURE`, `INVALID`); it does not
+  extend `Command`. Extend `Command` only for the `initialize()`/`interact()`
+  hooks; `configure()` + `execute()` is the legacy style. A `Command`
+  subclass runs its `__invoke()` only when it does not override `execute()`.
+- Full-screen interactive terminal apps: use the `symfony-tui` skill.
+- `name`, `description`, `help`, `usages`, `aliases` and `hidden` go in
+  `#[AsCommand]` (keeps the command lazy), not in `configure()`.
+- Never `exit()`: return the exit code.
 
-## When to use
-
-You need a CLI command — admin tooling, scheduled jobs, data backfills,
-debugging helpers.
-
-## What you need
-
-```
-composer require maker --dev  # for make:command
-```
-
-Console support is built into `symfony/framework-bundle`.
-
-## Minimal example
+## Input
 
 ```php
-namespace App\Command;
-
-use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Console\Style\SymfonyStyle;
-
-#[AsCommand(
-    name: 'app:rebuild-search-index',
-    description: 'Rebuild the search index from scratch',
-)]
-final class RebuildSearchIndexCommand extends Command
+#[AsCommand('app:export-orders', description: 'Export orders to a file')]
+final class ExportOrdersCommand
 {
-    public function __construct(private SearchIndexer $indexer)
+    public function __construct(private OrderExporter $exporter)
     {
-        parent::__construct();
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-        $io->title('Rebuilding search index');
-
-        $count = $this->indexer->rebuildAll();
-
-        $io->success("Indexed $count documents.");
-        return Command::SUCCESS;
-    }
-}
-```
-
-Run:
-
-```
-bin/console app:rebuild-search-index
-```
-
-`#[AsCommand]` + autoconfiguration registers the command automatically — no
-manual service config.
-
-## Common patterns
-
-### `make:command`
-
-```
-bin/console make:command app:rebuild-search-index
-```
-
-Generates the class with attributes and a `SymfonyStyle` skeleton.
-
-### Arguments and options
-
-```php
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
-
-protected function configure(): void
-{
-    $this
-        ->addArgument('email', InputArgument::REQUIRED, 'User email')
-        ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview only')
-        ->addOption('limit', 'l', InputOption::VALUE_REQUIRED, 'Max rows', 1000);
-}
-
-protected function execute(InputInterface $input, OutputInterface $output): int
-{
-    $email  = $input->getArgument('email');
-    $dryRun = $input->getOption('dry-run');
-    $limit  = (int) $input->getOption('limit');
-    // …
-}
-```
-
-7.4 lets you declare these via the `#[AsCommand]` attribute too:
-
-```php
-#[AsCommand(
-    name: 'app:invite',
-    description: 'Invite a user',
-)]
-final class InviteCommand extends Command
-{
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument(description: 'User email')] string $email,
-        #[Option(description: 'Skip welcome mail')] bool $skipMail = false,
+        #[Argument(description: 'Target file'), Ask('Where should the export go?')] string $target,
+        #[Option] Format $format = Format::Csv,   // backed enum
+        #[Option(shortcut: 'l')] int $limit = 1000,
+        #[Option] bool $dryRun = false,           // --dry-run
+        #[Option] array $status = [],             // --status=new --status=paid
     ): int {
-        // …
+        // ...
         return Command::SUCCESS;
     }
 }
 ```
 
-Prefer the attribute style for new commands — concise and typed.
+- Names are the parameter name in kebab-case (`$dryRun` is `--dry-run`);
+  `name:` overrides it.
+- An argument is required unless it has a default or is nullable; an `array`
+  argument takes all remaining values.
+- An option must have a default. `bool = false` is a flag; `bool = true` or
+  `?bool = null` is negatable (`--x`/`--no-x`); a nullable option must default
+  to `null`; `string|bool $x = false` (also `int|bool`, `float|bool`) takes an
+  optional value (`--x` gives `true`).
+- Types: `string`, `int`, `float`, `bool`, `array` and backed enums (invalid
+  values fail with the list of valid ones; the cases become completions),
+  plus the types of the value resolvers below. Defaults may be objects
+  (`Format::Csv`, `new DatePoint('-1 week')`).
+- `#[Ask]` prompts for a missing value: only on required arguments (optional
+  ones throw), yes/no for `bool`, `hidden: true` for secrets, skipped with
+  `--no-interaction`.
+  `constraints: [new Assert\Email()]` re-asks until the answer is valid.
+- `#[AskChoice('Select a role', ['admin', 'editor'])]` asks a choice question;
+  a backed enum type supplies the choices, an `array` type makes it
+  multi-select (no default then).
+- `Symfony\Component\Console\Input\File\InputFile` with `#[Argument, Ask(...)]`
+  takes a path, or an image pasted in terminals that support it
+  (`isTempFile()`, `move()`, `getMimeType()`).
 
-### `SymfonyStyle` output
+## Value resolvers
+
+`__invoke()` parameters resolve like controller arguments:
 
 ```php
-$io->title('Big task');
-$io->section('Phase 1');
-$io->note('FYI');
-$io->warning('Mind the gap');
-$io->success('Done');
-$io->error('Something broke');
-$io->table(['Name', 'Count'], $rows);
-$io->progressIterate($items, function ($item) { /* … */ });
-$io->ask('Email?');
-$io->confirm('Continue?', false);
-$io->choice('Pick one', ['a', 'b', 'c'], 'a');
+public function __invoke(
+    ReportGenerator $reports,                                    // any service
+    #[Autowire('%kernel.project_dir%')] string $projectDir,
+    #[Argument, MapEntity(mapping: ['user' => 'email'])] User $user,
+    #[Argument] Uuid $batch,                                     // Uuid, Ulid
+    #[Option, MapDateTime(format: 'Y-m-d')] ?\DateTimeImmutable $since = null,
+): int
 ```
 
-Always use `SymfonyStyle` — it handles verbose/quiet modes, colour, width,
-and CI-friendly output.
+- `MapEntity` is `Symfony\Bridge\Doctrine\Attribute\MapEntity` and
+  `MapDateTime` is `Symfony\Component\Console\Attribute\MapDateTime`. Entity,
+  date, UID and enum parameters still need `#[Argument]` or `#[Option]`.
+- Custom resolvers implement
+  `Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface`
+  (not HttpKernel's); `#[ValueResolver(Foo::class)]` targets one.
 
-### Exit codes
-
-Always return one of:
-
-- `Command::SUCCESS` (0)
-- `Command::FAILURE` (1)
-- `Command::INVALID` (2) — for bad input
-
-Returning a literal int works but obscures intent.
-
-### Calling another command
-
-Prefer extracting shared logic into a service. If you really need to invoke
-another command:
+## Input DTOs and `#[Interact]`
 
 ```php
-$command = $this->getApplication()->find('cache:clear');
-$command->run(new ArrayInput(['--env' => 'prod']), $output);
+final class ImportInput
+{
+    #[Argument, Ask('Source file')]
+    public string $source;
+
+    #[Option]
+    public ?Format $format = null;
+
+    #[Interact]
+    public function prompt(SymfonyStyle $io): void
+    {
+        // custom prompts; runs after the #[Ask] prompts
+    }
+}
+
+public function __invoke(#[MapInput] ImportInput $input): int
 ```
 
-### Lazy loading
+- Properties take the same attributes and rules as parameters; a property
+  with `#[MapInput]` nests another DTO.
+- Validator constraints on the properties are checked after the input is
+  resolved (`#[MapInput(validationGroups: ['import'])]` selects groups) and
+  throw `InputValidationFailedException`. Without symfony/validator they are
+  silently ignored.
+- `#[Interact]` marks a public, non-static method on the command or the DTO;
+  it accepts the same parameter types as `__invoke()`. The command's
+  `#[Interact]` runs last.
 
-`#[AsCommand]` makes commands lazy by default — they're only instantiated
-when their name is invoked.
-
-### Long-running commands
-
-For loops, periodically:
+## Method-based commands
 
 ```php
-$this->getApplication()?->setCatchExceptions(true);
+#[AsCommand('app:user')]
+final class UserCommands
+{
+    public function __construct(private UserManager $users)
+    {
+    }
 
-if (\function_exists('pcntl_signal_dispatch')) {
-    pcntl_signal_dispatch(); // honour SIGTERM/SIGINT
+    #[AsCommand('create', description: 'Create a user')] // app:user:create
+    public function create(#[Argument] string $email): int { /* ... */ }
+
+    #[AsCommand('delete', aliases: ['remove'])]          // app:user:delete, app:user:remove
+    public function delete(#[Argument, MapEntity] User $user): int { /* ... */ }
 }
 ```
 
-For workers, prefer `messenger:consume` (built in) over rolling your own.
+- Method names and aliases are relative to the class-level name; repeating the
+  prefix (`app:user:create`) throws. Without a class-level attribute, methods
+  use full names. A `Command` subclass can't declare method-level commands.
+- The class-level attribute only sets the prefix, unless the class has
+  `__invoke()` (then that is the `app:user` command). `hidden: true` on it
+  hides all methods.
 
-## Gotchas
+## Calling another command
 
-- Command name format: `app:something:something` — `:` namespaces.
-- `execute()` and `__invoke()` are alternatives; if you define both,
-  `__invoke()` wins.
-- Don't echo directly — use `OutputInterface` / `SymfonyStyle`. `echo`
-  bypasses verbosity handling.
-- Don't `exit(1)` — return `Command::FAILURE` so wrappers and tests see
-  the right code.
-- For tests, use `Symfony\Bundle\FrameworkBundle\Console\Application` with
-  `CommandTester` — see the `symfony-testing` skill.
+Prefer a shared service. Otherwise:
 
-## Docs
+```php
+public function __invoke(OutputInterface $output, Application $application): int
+{
+    $input = new ArrayInput(['command' => 'app:send-welcome-email', 'username' => $username]);
+    $input->setInteractive(false);
+    $exitCode = $application->doRun($input, $output);
+    // ...
+}
+```
 
-- Console component: https://symfony.com/doc/7.4/console.html
-- Lazy commands: https://symfony.com/doc/7.4/console/lazy_commands.html
-- Style guide: https://symfony.com/doc/7.4/console/style.html
-- Input attributes: https://symfony.com/doc/7.4/console.html#mapping-input-to-command-arguments
+`doRun()`, not `run()` (may exit the process) nor `find()->run()` (skips the
+console events). Run `cache:clear`/`cache:warmup` in a separate process.
+
+## Locking and signals
+
+- `use LockableTrait;` then `if (!$this->lock()) { return Command::SUCCESS; }`.
+  It locks per server (semaphore or flock, shared by every project on that
+  server); for another store assign `$this->lockFactory = $lockFactory;` in the
+  constructor (no promoted property: the trait declares it).
+- Expiring stores (e.g. Redis) release the lock after 300 seconds.
+- On a signal (SIGINT, SIGTERM, SIGQUIT, SIGUSR1/2) the command stops with
+  exit code `0` unless a `ConsoleEvents::SIGNAL` listener or the command
+  changes it. To clean up or stop gracefully, implement
+  `SignalableCommandInterface`
+  (`getSubscribedSignals(): array`,
+  `handleSignal(int $signal, int|false $previousExitCode = 0): int|false`,
+  return `false` to keep running).
+
+## Tests
+
+```php
+$result = static::runCommand('app:export-orders', ['--dry-run' => true], ['orders.csv']); // KernelTestCase; input, answers
+$this->assertCommandIsSuccessful($result); // also assertCommandFailed(), assertCommandIsInvalid()
+```
+
+`ExecutionResult`: `getOutput()`, `getErrorOutput()`, `getDisplay()`, `statusCode`.
+
+`CommandTester` does not dispatch console events; use `ApplicationTester`
+(with `setAutoExit(false)`) for that.
+
+https://symfony.com/doc/8.1/console.html
