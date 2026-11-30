@@ -24,6 +24,11 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   (or `Uuid::FORMAT_ALL`). `Ulid::isValid($s)` accepts only base32 and takes the
   same kind of mask (`Ulid::FORMAT_*`). `fromString()` accepts every format and
   throws `InvalidArgumentException` on invalid input.
+- `UuidV7::createBoundaries($time)` (also `UuidV6`, `Ulid`; all
+  `TimeOrderedUidInterface`) returns `[$min, $max]`, the lowest and highest ids
+  of that timestamp's millisecond (100 ns tick for v6), for
+  `BETWEEN :min AND :max`. For a period take `[0]` of its start and `[1]` of
+  its end.
 - To expose UUIDv7 keys without their creation time, inject
   `Uuid47Transformer` (needs ext-sodium): `encode(UuidV7): UuidV4` on the way
   out, `decode(UuidV4): UuidV7` on the way in. Its key defaults to
@@ -41,11 +46,12 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   `randomBased()`, `timeBased()`, `nameBased($namespace)`) or `UlidFactory`, so
   tests can swap in `MockUuidFactory`. Defaults are set under `framework.uid`
   (`default_uuid_version`, `time_based_uuid_version`, both 7;
-  `name_based_uuid_version` 5; `name_based_uuid_namespace`).
+  `name_based_uuid_version` 5; `name_based_uuid_namespace`), an alias of the
+  `uid` root key (UidBundle, shipped by symfony/uid).
 - `new MockUuidFactory(['0198c0de-...', ...])` (strings or `Uuid` objects)
   returns the UUIDs in order, also from `randomBased()`, `timeBased()` and
   `nameBased()`. It throws when the list is exhausted or the next UUID's version
   doesn't match the requested kind; `nameBased()` must get the exact UUID for
   that namespace and name, `timeBased()->create($time)` one carrying `$time`.
 
-https://symfony.com/doc/8.1/components/uid.html
+https://symfony.com/doc/8.2/components/uid.html
