@@ -21,7 +21,7 @@ Install the skills from the branch that matches the project's
 
 ## Skills
 
-This branch describes Symfony 7.4. Each directory is a skill (`SKILL.md`,
+This branch describes Symfony 8.1. Each directory is a skill (`SKILL.md`,
 sometimes with `references/` for house conventions).
 
 | Skill | Covers |
@@ -29,6 +29,7 @@ sometimes with `references/` for house conventions).
 | `symfony` | The hub: routes every task to its skill, lists the components without a skill, and holds the version's facts for controllers, routing, services, configuration, Twig and translation |
 | `symfony-doctrine` | Entities, migrations, `#[MapEntity]`, ORM 3 and DBAL 4; `references/imports.md` for memory-safe batch imports |
 | `symfony-console` | Invokable `#[AsCommand]` commands, input attributes, prompts, `SymfonyStyle` |
+| `symfony-tui` | Full-screen and interactive terminal UIs |
 | `symfony-security` | Firewalls, authenticators, access tokens, OIDC login, voters, CSRF |
 | `symfony-form` | Forms and multi-step form flows |
 | `symfony-validator` | Constraint attributes, custom constraints, groups |
