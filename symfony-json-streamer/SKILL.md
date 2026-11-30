@@ -1,14 +1,14 @@
 ---
 name: symfony-json-streamer
-description: "Read and write large JSON with symfony/json-streamer - StreamWriterInterface::write() and StreamReaderInterface::read() with TypeInfo types (Type::object, Type::list, Type::iterable), #[JsonStreamable] cache warm-up, #[StreamedName], #[ValueTransformer] and transformer services, streamed JSON responses from controllers, lazy reading from a file or stream. Use whenever Symfony code exports or imports big JSON payloads or files, instead of json_encode()/json_decode() of the whole payload, or instead of the Serializer when memory or speed matters."
+description: "Read and write large JSON with symfony/json-streamer - StreamWriterInterface::write() and StreamReaderInterface::read() with TypeInfo types (Type::object, Type::list, Type::iterable), #[JsonStreamable] cache warm-up, #[StreamedName], #[ValueTransformer], transformer services and value object transformers, streamed JSON responses from controllers, lazy reading from a file or stream. Use whenever Symfony code exports or imports big JSON payloads or files, instead of json_encode()/json_decode() of the whole payload, or instead of the Serializer when memory or speed matters."
 ---
 
 # symfony/json-streamer
 
 `composer require symfony/json-streamer`. Inject
-`StreamWriterInterface $jsonStreamWriter` / `StreamReaderInterface $jsonStreamReader`:
-the interfaces autowire only under these argument names; the classes
-`JsonStreamWriter`/`JsonStreamReader` autowire under any name.
+`JsonStreamWriter` / `JsonStreamReader`: `StreamWriterInterface` and
+`StreamReaderInterface` have no autowiring alias (the docs' interface
+examples fail).
 
 ```php
 class OrderRow
@@ -45,10 +45,15 @@ readonly/constructor DTOs.
   also needs them writable: `readonly`/`private(set)` throw `Error`.
 - Null values of nullable properties are left out unless the
   `include_null_properties` option is `true`.
-- Dates are written as RFC 3339; the `date_time_format` option changes that
-  (reading too).
+- `framework.json_streamer.default_options` sets options for every call
+  (`include_null_properties`, or your own keys, which reach transformers'
+  `$options`).
+- Dates are written as RFC 3339; the `date_time_format` and
+  `date_time_timezone` options change that (reading too). `DateInterval` is
+  an ISO 8601 duration (`date_interval_format`), `DateTimeZone` its name.
 - Other objects (backed enums aside) are written property by property: a
-  `Uuid` or `Ulid` property writes `{}`; give it a `#[ValueTransformer]`.
+  `Uuid` or `Ulid` property writes `{}`; give its class a value object
+  transformer.
 
 ## Reading
 
@@ -59,8 +64,6 @@ readonly/constructor DTOs.
   they are used; read errors surface on that access.
 - String input calls `new X()` without arguments (a required constructor
   parameter fails); resource input skips the constructor.
-- On PHP < 8.4 resource reading generates lazy ghost subclasses, so the class
-  must not be `final`.
 - Missing keys leave the property uninitialized (or at its default); `null`
   for a non-nullable property throws `UnexpectedValueException`.
 - A union of classes is not discriminated: the first class wins.
@@ -77,12 +80,16 @@ readonly/constructor DTOs.
   return type (writing) or first parameter type (reading) is the JSON-side
   type, so declare it.
 - A transformer service implements
-  `ValueTransformer\ValueTransformerInterface` (`transform()`, static
+  `Transformer\PropertyValueTransformerInterface` (`transform()`, static
   `getStreamValueType()` for the JSON-side type); it is autoconfigured and
-  referenced by its class name.
+  referenced by its class name. `ValueTransformer\ValueTransformerInterface`
+  is deprecated.
+- A `Transformer\ValueObjectTransformerInterface` service (`transform()` to a
+  scalar, `reverseTransform()`, static `getStreamValueType()` and
+  `getValueObjectClassName()`) is autoconfigured and applies to every value of
+  that class, with no attribute.
 - Dynamic shapes: decorate `json_streamer.{write,read}.property_metadata_loader`
-  (use `withAdditionalValueTransformer()`, not the deprecated
-  `…NativeToStream…`/`…StreamToNative…` variants).
+  (use `withAdditionalValueTransformer()`).
 
 ## Generated code
 
@@ -97,4 +104,4 @@ readonly/constructor DTOs.
 `JsonCrawler` (symfony/json-path) on a `fopen()` resource needs json-streamer
 and reads only what a simple path needs.
 
-https://symfony.com/doc/7.4/serializer/streaming_json.html
+https://symfony.com/doc/8.1/serializer/streaming_json.html
