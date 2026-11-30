@@ -6,17 +6,17 @@ description: "Validate data with symfony/validator - constraint attributes, cust
 # symfony/validator
 
 - Pass constraint options as named arguments. An options array
-  (`#[Assert\Length(['min' => 2])]`) is deprecated, and so is a list of choices
+  (`#[Assert\Length(['min' => 2])]`) throws, and so does a list of choices
   as the first argument: `#[Assert\Choice(choices: ['a', 'b'])]`, not
   `Choice(['a', 'b'])`. In YAML/XML mappings name the option of a list value
-  (`- Callback: { callback: [App\Foo, check] }`); the unnamed form is
-  deprecated.
-- `#[Assert\Url]` without `requireTld` is deprecated; pass `requireTld: true`
-  (or `false`).
+  (`- Callback: { callback: [App\Foo, check] }`).
+- `#[Assert\Url]` requires a TLD by default; `requireTld: false` accepts
+  `http://localhost`.
 - Lesser-known built-ins: `WordCount`, `Week`, `Charset`, `MacAddress`,
   `Yaml`, `Twig` (Twig bridge),
   `Unique(fields: [...])`, `When` (expression or closure, with `otherwise:`),
-  `Video` (needs the `ffprobe` binary and symfony/process).
+  `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
+  (`schemaPath:` for an XSD).
 - Relative date strings in comparison and `Range` constraints: see
   symfony-clock. `#[UniqueEntity]`: see symfony-doctrine.
 - `#[MapRequestPayload]`/`#[MapQueryString]` validate the mapped DTO; see
@@ -30,13 +30,11 @@ description: "Validate data with symfony/validator - constraint attributes, cust
 ## Custom constraint
 
 ```php
-use Symfony\Component\Validator\Attribute\HasNamedArguments;
 use Symfony\Component\Validator\Constraint;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 final class AllowedCountry extends Constraint
 {
-    #[HasNamedArguments]
     public function __construct(
         public array $countries,
         public string $message = 'Country "{{ value }}" is not allowed.',
@@ -49,9 +47,12 @@ final class AllowedCountry extends Constraint
 ```
 
 - Options are constructor properties; a required option is a constructor
-  argument without default. `getRequiredOptions()`, `getDefaultOption()` and
-  passing `$options` to the parent constructor are deprecated. Without
-  `#[HasNamedArguments]`, YAML/XML mappings pass an options array (deprecated).
+  argument without default.
+- The validator extends `ConstraintValidator` and implements `validate()`;
+  overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
+  call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.
+  A class implementing `ConstraintValidatorInterface` directly implements
+  `validateInContext($value, $constraint, $context)`.
 
 ## Constraints for a class you can't edit
 
@@ -71,4 +72,4 @@ method must be declared on the target itself, not inherited (`MappingException`
 otherwise). The class is found by service autoconfiguration, so it must be in a
 path the service loader scans and does not exclude.
 
-https://symfony.com/doc/7.4/validation.html
+https://symfony.com/doc/8.1/validation.html
