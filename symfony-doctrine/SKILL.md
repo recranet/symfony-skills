@@ -77,6 +77,9 @@ public function __construct()
   `doctrine:migrations:migrate`. Never write a migration by hand or change
   the schema manually; `doctrine:schema:update --force` is for
   throwaway sandboxes only.
+- The recipe keeps migrations in `src/Migrations` (`App\Migrations`) as
+  autowired services (`enable_service_migrations: true`), so a migration
+  can take services in its constructor; older projects use `migrations/`.
 - Test database: `doctrine:migrations:migrate --env=test`, or
   `doctrine:schema:create --env=test` without migrations.
 - Inspect data with `bin/console dbal:run-sql 'SELECT ...'`: read-only
@@ -91,10 +94,16 @@ public function __construct()
   `doctrine.orm.controller_resolver.auto_mapping` (deprecated).
 - A nullable argument gets `null` instead of a 404; `message:` replaces the
   404 text in dev only.
+- An `array` argument without `expr:` runs `findBy()`:
+  `#[MapEntity(class: Post::class)] array $posts` with
+  `/posts_by/{author:posts}` (or `mapping:`) gives `[]` instead of a 404.
 - Custom lookup: `#[MapEntity(expr: 'repository.findOneBySlug(slug)')]`
   (ExpressionLanguage; `repository`, `request` and route parameters are
   variables). An expression returning a list needs `class:` and an
   `iterable` argument.
+- `expr:` also takes a closure (PHP 8.5: closures in attributes):
+  `static function (Request $request, PostRepository $repository): ?Post`.
+  With `{slug:product}` its request attribute is `product`, not `slug`.
 - Console commands resolve entities the same way
   (`#[Argument, MapEntity]`): see `symfony-console`.
 
@@ -103,8 +112,14 @@ public function __construct()
 - Side effects of persisting go in `#[AsDoctrineListener(event:
   Events::prePersist)]` or `#[AsEntityListener]` services, not lifecycle
   callbacks on the entity. None of them run for bulk DQL or DBAL writes
-  (see imports.md).
+  (see imports.md). With DoctrineBundle 3.4+, `#[AsDoctrineListener]` takes
+  `before:`/`after:` (service ids or classes) to order listeners of the same
+  event.
 - `#[UniqueEntity('email')]` is a class-level constraint from the bridge;
-  `repositoryMethod:` for a custom lookup.
+  `repositoryMethod:` for a custom lookup, required for an array or to-many
+  field (otherwise `ConstraintDefinitionException`).
+- `#[EntityExists(Product::class)]` on a property holding an id (DTOs,
+  payloads) checks that the entity exists; `identifierField:` looks up by
+  another field.
 
-https://symfony.com/doc/8.1/doctrine.html
+https://symfony.com/doc/8.2/doctrine.html
