@@ -1,126 +1,69 @@
 ---
 name: symfony-notifier
-description: Send notifications with symfony/notifier - chat (Slack, Discord, Telegram), SMS (Twilio, Vonage), push. Use whenever a Symfony project sends a notification to a chat channel, phone, or device, even if the user reaches for a vendor SDK.
+description: Send notifications with symfony/notifier - chat (Slack, Discord, Teams, Telegram), SMS (Twilio, Vonage), push, Notification with channel policy and recipients, notification test assertions. Use whenever a Symfony project sends a notification to a chat channel, phone or device, even if the user reaches for a vendor SDK.
 ---
 
 # symfony/notifier
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- Chat DSNs go in `framework.notifier.chatter_transports`; SMS, push and
+  desktop DSNs go in `texter_transports`. Firebase is a chatter. Without a
+  transport of a kind, the `chatter`/`texter` service and its interface alias
+  don't exist.
+- With Messenger installed, `ChatterInterface::send()`,
+  `TexterInterface::send()` and every channel dispatch through the default bus
+  (`framework.notifier.message_bus` picks another), and `send()` returns
+  `null` instead of a `SentMessage`. Route `ChatMessage`, `SmsMessage` and
+  `PushMessage` to an async transport to send in a worker; unrouted, the bus
+  sends them synchronously.
+- `message_bus: false` makes the chatter and texter send directly; with
+  Messenger enabled the Notifier channels then have neither transport nor bus
+  and throw `LogicException`.
+- A message without `->transport('slack')` goes to the first transport that
+  supports it, not to all of them. The same holds for channel `chat` versus
+  `chat/slack`.
 
-## When to use
+## Notification
 
-You need to deliver non-email notifications: SMS, push, chat (Slack/Discord/
-Teams/Telegram), or browser push. Notifier abstracts over many providers.
+- Channels come from the constructor or an overridden `getChannels()`; without
+  them `channel_policy` picks by importance (`urgent`, `high`, `medium`,
+  `low`; the default importance is `high`). No channel at all throws.
+- `sms` needs a recipient with a phone: `new Recipient(email: ..., phone: ...)`.
+  `send()` without recipients uses `NoRecipient`, enough for `chat`.
+- SMS and chat text is the subject only. `content()` reaches email, push,
+  desktop and bridges that build rich messages from the notification (Slack
+  blocks). To shape a channel's message, implement `ChatNotificationInterface`
+  (`asChatMessage(RecipientInterface $recipient, ?string $transport = null): ?ChatMessage`),
+  or the `Sms`/`Email`/`Push`/`Desktop` variant; returning `null` keeps the
+  default message.
+- The `email` channel exists only with the mailer enabled. Its From is
+  `framework.mailer.envelope.sender` (the mailer's `headers.From` doesn't
+  count) or a from set in `asEmailMessage()`; otherwise `LogicException`. Its
+  emails count in the mailer assertions, not the notification ones.
+- `admin_recipients` get a notification for each Messenger message that failed
+  for good (`notification_on_failed_messages: true`) and, once the
+  `notifier.monolog_handler` service is added as a Monolog handler, for each
+  error log. These carry no channels, so `channel_policy` needs their
+  importance (`high` for failed messages and error logs, `urgent` for critical
+  logs). `getAdminRecipients()` is on the `notifier` service, not on
+  `NotifierInterface`.
 
-## Replaces
+## Tests
 
-- Twilio PHP SDK (for sending SMS only)
-- Slack/Discord/Telegram SDKs (for posting messages only)
-- Vendor push SDKs (Expo, FCM, OneSignal) when used only to send
+- `KernelTestCase` has `assertNotificationCount()` (messages a transport
+  sent), `assertQueuedNotificationCount()` (`Chatter`/`Texter::send()` calls
+  made with a bus, whatever the routing) and `getNotifierMessage()`. Channels
+  dispatch with no queued event, so a `Notification` routed async counts in
+  neither.
+- `null://null` as a transport DSN (under `when@test`) disables delivery.
 
-## Install
+## Bridges
 
-```
-composer require symfony/notifier
-# transport bridges:
-composer require symfony/twilio-notifier
-composer require symfony/slack-notifier
-composer require symfony/discord-notifier
-composer require symfony/telegram-notifier
-```
-
-Configure DSNs in `.env`:
-
-```
-TWILIO_DSN=twilio://SID:TOKEN@default?from=+15551234567
-SLACK_DSN=slack://TOKEN@default?channel=alerts
-```
-
-## Minimal example
-
-Send a chat message:
-
-```php
-use Symfony\Component\Notifier\ChatterInterface;
-use Symfony\Component\Notifier\Message\ChatMessage;
-
-public function __construct(private ChatterInterface $chatter) {}
-
-$this->chatter->send(new ChatMessage('Deploy finished'));
-```
-
-Send an SMS:
-
-```php
-use Symfony\Component\Notifier\TexterInterface;
-use Symfony\Component\Notifier\Message\SmsMessage;
-
-public function __construct(private TexterInterface $texter) {}
-
-$this->texter->send(new SmsMessage('+15551112222', 'Your code is 123456'));
-```
-
-## Common patterns
-
-### Configure transports + channels
-
-```yaml
-# config/packages/notifier.yaml
-framework:
-    notifier:
-        chatter_transports:
-            slack: '%env(SLACK_DSN)%'
-            discord: '%env(DISCORD_DSN)%'
-        texter_transports:
-            twilio: '%env(TWILIO_DSN)%'
-        channel_policy:
-            urgent: ['chat/slack', 'sms/twilio']
-            medium: ['chat/slack']
-            low:    ['chat/discord']
-        admin_recipients:
-            - { email: ops@example.com, phone: '+15551112222' }
-```
-
-### Full `Notification` with recipients + importance
-
-```php
-use Symfony\Component\Notifier\NotifierInterface;
-use Symfony\Component\Notifier\Notification\Notification;
-use Symfony\Component\Notifier\Recipient\Recipient;
-
-public function __construct(private NotifierInterface $notifier) {}
-
-$notification = (new Notification('Deploy failed', ['chat/slack', 'sms/twilio']))
-    ->content('Build #123 failed on main')
-    ->importance(Notification::IMPORTANCE_URGENT);
-
-$this->notifier->send($notification, new Recipient(email: 'ops@example.com', phone: '+15551112222'));
-```
-
-### Provider-specific options (e.g., Slack blocks)
-
-```php
-use Symfony\Component\Notifier\Bridge\Slack\SlackOptions;
-use Symfony\Component\Notifier\Bridge\Slack\Block\SlackSectionBlock;
-
-$options = (new SlackOptions())
-    ->block((new SlackSectionBlock())->text('*Deploy* finished'));
-
-$message = (new ChatMessage('Deploy finished'))->options($options);
-$this->chatter->send($message);
-```
-
-## Gotchas
-
-- A transport DSN that includes `?channel=…` makes channel optional on each
-  message — handy for fixed-target alerting.
-- `Chatter`/`Texter`/`Notifier` are separate interfaces; pick the narrowest
-  one that fits.
-- For high volume or retry semantics, route Notifier messages through
-  Messenger (`framework.notifier.message_bus` config).
-- `Notification::IMPORTANCE_*` only matters if you defined a `channel_policy`.
-
-## Docs
+- seven.io (formerly Sms77): `symfony/sevenio-notifier`,
+  `sevenio://API_KEY@default?from=FROM`; the Sms77 bridge is deprecated.
+- Discord bot instead of a webhook: `discord+bot://BOT_TOKEN@default`; each
+  message needs `(new DiscordOptions())->recipient($channelId)`.
+- The Firebase bridge calls the legacy FCM API, which Google shut down.
+- LINE Notify was shut down: use LINE Bot,
+  `linebot://TOKEN@default?receiver=RECEIVER`.
 
 https://symfony.com/doc/7.4/notifier.html
