@@ -43,4 +43,4 @@ description: Send email with symfony/mailer - Email and TemplatedEmail, transpor
   (symfony/microsoft-graph-mailer).
 - URL-encode special characters in user and password.
 
-https://symfony.com/doc/7.4/mailer.html
+https://symfony.com/doc/8.1/mailer.html
