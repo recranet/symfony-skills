@@ -136,7 +136,8 @@ it through the ORM, so the listeners fire and the side effect has one
 owner whichever path triggered it.
 
 - Bulk DQL never needs a `flush()`; it runs immediately.
-- Messenger never flushes for you. A sync-routed handler borrows the
+- Messenger never flushes for you (the `doctrine_transaction` middleware
+  would, so it stays off the buses). A sync-routed handler borrows the
   dispatcher's EntityManager and never flushes; the dispatch site flushes
   directly below the dispatch. An async handler owns its consumer's
   EntityManager and flushes itself. See `symfony-messenger`.
