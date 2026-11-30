@@ -36,6 +36,8 @@ public function __construct(
 - URL keys take `allowed_`: `allowed_link_schemes`, `allowed_link_hosts`,
   `allowed_media_schemes`, `allowed_media_hosts`; the others mirror the
   methods (`allow_relative_links`, `allow_elements`, ...).
+- `framework.html_sanitizer` is an alias of the `html_sanitizer` root key
+  (HtmlSanitizerBundle, shipped by symfony/html-sanitizer).
 - Without a target (`HtmlSanitizerInterface`, the `html_sanitizer` service, the
   form option without `sanitizer`, `|sanitize_html`) you get the `default`
   sanitizer, `allowSafeElements()` with the default URL rules.
@@ -63,4 +65,4 @@ public function __construct(
 - Input longer than `max_input_length` (default 20000 bytes) is silently
   truncated; raise it for rich text, `-1` for no limit. Invalid UTF-8 returns `''`.
 
-https://symfony.com/doc/8.1/html_sanitizer.html
+https://symfony.com/doc/8.2/html_sanitizer.html
