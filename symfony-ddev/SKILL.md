@@ -1,6 +1,6 @@
 ---
 name: symfony-ddev
-description: Run shell commands in a Symfony project that has .ddev/config.yaml - bin/console, composer, php, phpunit, Doctrine migrations, Messenger workers - inside the ddev web container, or add services, catch mail or profile in a ddev project (Mailpit, Redis, RabbitMQ, Elasticsearch, Gotenberg add-ons, XHGui). Use before running any command in a Symfony project with .ddev/config.yaml, instead of running php, composer or bin/console on the host.
+description: Run shell commands in a Symfony project that has .ddev/config.yaml - bin/console, symfony lsp:check, composer, php, phpunit, Doctrine migrations, Messenger workers - inside the ddev web container, or add services, catch mail or profile in a ddev project (Mailpit, Redis, RabbitMQ, Elasticsearch, Gotenberg add-ons, XHGui). Use before running any command in a Symfony project with .ddev/config.yaml, instead of running php, composer or bin/console on the host.
 ---
 
 # Symfony with ddev
@@ -12,10 +12,43 @@ differ or be missing.
 
 | Plain command | With ddev |
 |---------------|-----------|
-| `php bin/console …` | `ddev php bin/console …` (`ddev console …` only with `type: symfony`) |
+| `php bin/console …`, `symfony console …` | `ddev exec bin/console …`, or `ddev exec symfony console …` |
+| `symfony lsp:check …` | `ddev exec symfony lsp:check …` |
 | `composer …` | `ddev composer …` |
 | `php …` | `ddev php …` |
-| `bin/phpunit`, `vendor/bin/…`, `symfony …` | `ddev exec …` (runs in the project root) |
+| `bin/phpunit`, `vendor/bin/…`, other `symfony …` | `ddev exec …` (runs in the project root) |
+
+The Symfony CLI is in the web image only with `type: symfony`. For another
+type, install it the way ddev does, in `.ddev/web-build/Dockerfile.symfony-cli`,
+then `ddev restart`:
+
+```dockerfile
+RUN curl -1sLf 'https://dl.cloudsmith.io/public/symfony/stable/setup.deb.sh' | bash \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends symfony-cli \
+    && rm -rf /var/lib/apt/lists/*
+```
+
+(`webimage_extra_packages` can't: the package comes from Symfony's own apt
+repository.)
+
+## Symfony Language Tools
+
+- Before `ddev exec symfony lsp:check`, check that `ddev exec symfony version`
+  is 5.20 or newer: an older CLI doesn't have `lsp:check` and passes it on,
+  downloading the Upsun CLI. The image keeps the CLI it was built with;
+  `ddev utility rebuild` rebuilds it without Docker cache and installs the
+  current one.
+- A language server or check running on the host boots the application in
+  the container with this `.symfony-lsp.json` (`ddev exec` allocates no TTY
+  when stdin and stdout aren't terminals, and forwards piped stdin):
+
+  ```json
+  {"version": 1, "phpCommand": ["ddev", "exec", "php"], "containerProjectRoot": "/var/www/html"}
+  ```
+
+  With that file, the check inside the container needs
+  `ddev exec symfony lsp:check --php-command='["php"]' --no-container-project-root`.
 
 Git and file edits stay on the host. From the host (a database GUI), connect
 to `localhost` on the port from `ddev describe`.
@@ -44,11 +77,11 @@ changes detected" right after a mapping change, check the prefix first.
 
 ## Messenger workers
 
-Foreground: `ddev php bin/console messenger:consume async -vv`. To keep one
+Foreground: `ddev exec bin/console messenger:consume async -vv`. To keep one
 running, add a supervised daemon in `.ddev/config.yaml`, then `ddev restart`.
-List every transport the project consumes (e.g. `scheduler_<name>` too). The
-Symfony CLI is in the web image with `type: symfony`; `symfony run --watch`
-restarts the worker when code changes:
+List every transport the project consumes (e.g. `scheduler_<name>` too).
+`symfony run --watch` (needs the Symfony CLI in the web image) restarts the
+worker when code changes:
 
 ```yaml
 web_extra_daemons:
