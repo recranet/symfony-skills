@@ -41,6 +41,10 @@ final class OrderInput
   `#[Map(source: 'product_name')]` names the source property (default: the same
   name), with `#[Map(source: Payload::class)]` on the class; these apply only
   when the source class has no `#[Map]` of its own.
+- In the framework, a class-level `#[Map]` on an autoconfigured class (under a
+  service resource path, not an excluded one) registers the pair: with
+  `#[Map(source: X::class)]` the class's property mappings also apply when X
+  has its own `#[Map]`, and `map($x)` and nested X objects resolve to it.
 - A new target is instantiated without its constructor, which is then called
   with source values matched by parameter name; a missing one gets its default
   or `null` (TypeError if not nullable). Mapping into an existing object never
@@ -48,7 +52,8 @@ final class OrderInput
   receives the empty instance and must return the target object.
 - Updating an existing object overwrites it with every readable source value,
   `null` included. Uninitialized source properties are skipped, so partial
-  update DTOs declare properties without defaults.
+  update DTOs declare properties without defaults or use
+  `#[Map(if: new IsNotNull())]`.
 - Without symfony/property-access only public properties are read and written;
   private properties with getters/setters are skipped silently. The framework's
   `object_mapper` service gets `property_accessor` when the package is
@@ -67,10 +72,12 @@ final class OrderInput
 - Services implement `ConditionCallableInterface` or `TransformCallableInterface`
   (autoconfigured into the mapper's locators) and are referenced by service id:
   `#[Map(transform: FullNameTransformer::class)]`. A string that is neither a
-  callable nor such a service is ignored silently (the condition passes, the
-  transform is skipped), so a typo or a missing interface fails quietly.
+  callable nor such a service, or an object (closures included) that doesn't
+  implement the interface, throws `NoSuchCallableException`.
 - `if: new TargetClass(AdminProfile::class)` limits a property to one of the
-  source's targets.
+  source's targets, `new SourceClass(...)` to one of the target's sources; both
+  take an array of classes. `new ClassRule(sources: [...], targets: [...])`
+  requires both to match, `new ClassRuleList([...])` any of its rules.
 - A transformer that maps nested values implements `ObjectMapperAwareInterface`
   (`withObjectMapper()` returns a clone holding the mapper) instead of injecting
   `ObjectMapperInterface`; it then gets the mapper running the current `map()`,
@@ -79,18 +86,22 @@ final class OrderInput
 ## Nested objects and collections
 
 - A nested object is mapped only when its class has a class-level
-  `#[Map(target:)]` (with several, the one matching the target property's type).
+  `#[Map(target:)]` or a target registered through `#[Map(source:)]` (with
+  several, the one matching the target property's type).
   Otherwise the instance itself is assigned: an entity relation lands in the DTO
   as the entity, or fails with a TypeError.
-- On PHP 8.4+ nested targets are lazy ghosts, filled on first access, so nested
-  mapping errors surface there, not in `map()`. Cyclic graphs reuse the already
-  mapped targets.
+- A nested source object whose class maps to the parent's target class (and
+  that the target has no property for) is merged into the same target object.
+- Nested targets are lazy ghosts, filled on first access, so nested mapping
+  errors surface there, not in `map()`. Cyclic graphs reuse the already mapped
+  targets.
 - Arrays and iterables are copied as they are. `#[Map(transform: new
   MapCollection())]` maps each item to its class's `#[Map(target:)]`
-  (MappingException without one) and returns a plain array with the keys kept.
+  (MappingException without one), `new MapCollection(targetClass: Line::class)`
+  to that class; both return a plain array with the keys kept.
 - A Doctrine `Collection` property accepts that array only through the property
   accessor and an `addX()`/`removeX()` pair. The items are new objects on every
   `map()`, so updating an existing entity replaces all its children; sync
   children by id by hand.
 
-https://symfony.com/doc/7.4/object_mapper.html
+https://symfony.com/doc/8.1/object_mapper.html
