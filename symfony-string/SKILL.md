@@ -21,7 +21,6 @@ description: Unicode-safe string handling with symfony/string - u()/b() strings,
 - Emoji: `Symfony\Component\Emoji\EmojiTransliterator::create('en')` turns
   emoji into names, `'strip'` removes them, `'emoji-github'`/`'github-emoji'`
   convert to and from short codes (also gitlab, slack, text); Twig
-  `'I like :kiwi:'|emojify`. `Symfony\Component\Intl\Transliterator\EmojiTransliterator`
-  is a deprecated alias.
+  `'I like :kiwi:'|emojify`.
 
-https://symfony.com/doc/7.4/string.html
+https://symfony.com/doc/8.1/string.html
