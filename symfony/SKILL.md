@@ -1,209 +1,124 @@
 ---
 name: symfony
-description: Idiomatic patterns for Symfony 7.4, 8.0 or newer projects - project layout, routing, controllers, events, framework config, debugging - plus an index routing every component task (Doctrine, Messenger, security, testing, caching, and more) to its companion symfony-* skill. Use for any task in a Symfony project.
+description: "Hub for Symfony 8.1 projects - routes every task to its symfony-* skill (Doctrine, Messenger, security, forms, testing, HTTP client, caching and more) and holds the 8.1 facts for controllers, routing, services, configuration, Twig and translation. Use for any task in a Symfony project, and before adding a third-party library that a Symfony component may replace."
 ---
 
-# Symfony 7.4, 8.0 or newer Skill
+# Symfony 8.1
 
-Helps with any task in a Symfony 7.4, 8.0 or newer project: idiomatic patterns,
-first-party components, and configuration.
+These skills describe Symfony 8.1. When the project's `symfony/framework-bundle`
+is another version, use the skills from the matching branch of
+recranet/symfony-skills instead. Symfony 8.0 projects use this branch too.
 
-This is the hub of a skill family. Cross-cutting concerns (layout, routing,
-events, config, debugging, tooling) live here; each Symfony component has its
-own companion skill named `symfony-<component>` (e.g. `symfony-messenger`,
-`symfony-doctrine`). When a task below points at a companion skill, consult
-that skill for the patterns — don't improvise from memory.
+## Skills
 
-When `.ddev/config.yaml` exists, use the `symfony-ddev` skill for every PHP, Composer and console command.
+Read the skill before writing code for its task. Docs pages are relative to
+https://symfony.com/doc/8.1/.
 
-## 1. Working in a Symfony project
-
-Standard layout:
-
-```
-.
-├── bin/console               # CLI entrypoint
-├── config/
-│   ├── bundles.php
-│   ├── packages/             # bundle configuration (one file per bundle)
-│   ├── routes/               # route imports
-│   ├── routes.yaml
-│   └── services.yaml
-├── migrations/               # DoctrineMigrationsBundle
-├── public/                   # web root, contains index.php
-├── src/                      # PSR-4 namespace App\
-│   ├── Controller/
-│   ├── Entity/
-│   ├── Repository/
-│   ├── Form/
-│   ├── Security/
-│   ├── EventListener/
-│   ├── Command/
-│   └── ...
-├── templates/                # Twig
-├── tests/                    # PSR-4 namespace App\Tests\
-├── translations/
-├── var/                      # cache, log (git-ignored)
-├── vendor/                   # composer (git-ignored)
-├── .env, .env.local          # env vars
-├── composer.json
-├── symfony.lock              # Flex lock
-```
-
-Conventions in `config/services.yaml`:
-
-- `autowire: true`, `autoconfigure: true`, `public: false`
-- Classes under `App\` are auto-registered as services
-- Add new services by just creating the class — no XML/YAML wiring needed
-  unless tags or arguments need overriding
-
-For details, see [`references/project-layout.md`](references/project-layout.md).
-
-## 2. Common tasks
-
-Rows pointing at a `symfony-*` skill: read that skill before writing code.
-
-| Task | Where | Docs |
+| Task | Skill | Docs |
 |------|-------|------|
-| Add a route / controller | [controllers-and-routing.md](references/controllers-and-routing.md) | https://symfony.com/doc/7.4/controller.html |
-| React to an event | [events.md](references/events.md) | https://symfony.com/doc/7.4/event_dispatcher.html |
-| Debug routes / services / config / DB, profile a command | [debugging.md](references/debugging.md) | — |
-| Configure the framework (`framework:` tree) | [framework-config.md](references/framework-config.md) | https://symfony.com/doc/current/reference/configuration/framework.html |
-| Add an entity / repository / migration | `symfony-doctrine` skill | https://symfony.com/doc/7.4/doctrine.html |
-| Write a memory-safe import / batch command | `symfony-doctrine` skill (`references/imports.md`) | https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/batch-processing.html |
-| Add a console command | `symfony-console` skill | https://symfony.com/doc/7.4/console.html |
-| Secure an endpoint / firewall / voter | `symfony-security` skill | https://symfony.com/doc/7.4/security.html |
-| Write a unit / functional / browser test | `symfony-testing` skill | https://symfony.com/doc/7.4/testing.html |
-| Validate input | `symfony-validator` skill | https://symfony.com/doc/7.4/validation.html |
-| Send email | `symfony-mailer` skill | https://symfony.com/doc/7.4/mailer.html |
-| Send notification (chat/SMS/push) | `symfony-notifier` skill | https://symfony.com/doc/7.4/notifier.html |
-| Run background / queued work | `symfony-messenger` skill | https://symfony.com/doc/7.4/messenger.html |
-| Add/route a message + handler (flush ownership, sync vs async) | `symfony-messenger` skill | https://symfony.com/doc/7.4/messenger.html |
-| Schedule recurring work | `symfony-scheduler` skill | https://symfony.com/doc/7.4/scheduler.html |
-| Make HTTP calls outbound | `symfony-http-client` skill | https://symfony.com/doc/7.4/http_client.html |
-| Cache expensive work | `symfony-cache` skill | https://symfony.com/doc/7.4/cache.html |
-| Acquire a lock | `symfony-lock` skill | https://symfony.com/doc/7.4/lock.html |
-| Rate-limit something | `symfony-rate-limiter` skill | https://symfony.com/doc/7.4/rate_limiter.html |
-| Model a state machine | `symfony-workflow` skill | https://symfony.com/doc/7.4/workflow.html |
-| Serialize/deserialize | `symfony-serializer` skill | https://symfony.com/doc/7.4/serializer.html |
-| Run an external process | `symfony-process` skill | https://symfony.com/doc/7.4/components/process.html |
-| Walk files / find files | `symfony-finder` skill | https://symfony.com/doc/7.4/components/finder.html |
-| Filesystem operations | `symfony-filesystem` skill | https://symfony.com/doc/7.4/components/filesystem.html |
-| String manipulation / slugs | `symfony-string` skill | https://symfony.com/doc/7.4/components/string.html |
-| Generate UUIDs / ULIDs | `symfony-uid` skill | https://symfony.com/doc/7.4/components/uid.html |
-| Get "now" testably | `symfony-clock` skill | https://symfony.com/doc/7.4/components/clock.html |
-| Sanitize user-submitted HTML | `symfony-html-sanitizer` skill | https://symfony.com/doc/7.4/html_sanitizer.html |
-| Build a form | — | https://symfony.com/doc/7.4/forms.html |
-| Render with Twig | — | https://symfony.com/doc/7.4/templates.html |
-| Translate strings | — | https://symfony.com/doc/7.4/translation.html |
-| Manage env / secrets | — | https://symfony.com/doc/7.4/configuration/env_var_processors.html |
+| Any PHP, Composer or console command when `.ddev/config.yaml` exists | `symfony-ddev` | |
+| Entities, repositories, migrations, entity arguments (`#[MapEntity]`), bulk imports | `symfony-doctrine` | `doctrine.html` |
+| Console commands | `symfony-console` | `console.html` |
+| Full-screen or interactive terminal UIs | `symfony-tui` | `tui/index.html` |
+| Login, API tokens, voters, `#[IsGranted]`, `#[IsCsrfTokenValid]` | `symfony-security` | `security.html` |
+| Forms and multi-step form flows | `symfony-form` | `forms.html` |
+| Validation | `symfony-validator` | `validation.html` |
+| JSON/XML/CSV, request DTOs (`#[MapRequestPayload]`, `#[MapQueryString]`), `#[Serialize]` | `symfony-serializer` | `serializer.html` |
+| Copying data between DTOs and entities | `symfony-object-mapper` | `object_mapper.html` |
+| Large JSON reads and writes, streamed JSON responses | `symfony-json-streamer` | `serializer/streaming_json.html` |
+| PHP types for JsonStreamer, Serializer, PropertyInfo | `symfony-type-info` | `components/type_info.html` |
+| Tests | `symfony-testing` | `testing.html` |
+| Queues, workers, side effects of writes | `symfony-messenger` | `messenger.html` |
+| Recurring work | `symfony-scheduler` | `scheduler.html` |
+| Email | `symfony-mailer` | `mailer.html` |
+| Chat, SMS and push notifications | `symfony-notifier` | `notifier.html` |
+| Receiving and sending webhooks, delivery callbacks | `symfony-webhook` | `webhook.html` |
+| Outbound HTTP | `symfony-http-client` | `http_client.html` |
+| Caching | `symfony-cache` | `cache.html` |
+| Work that must not run twice at once | `symfony-lock` | `lock.html` |
+| Rate limits, login throttling, `#[RateLimit]` | `symfony-rate-limiter` | `rate_limiter.html` |
+| Status fields with allowed transitions | `symfony-workflow` | `workflow.html` |
+| Running other programs | `symfony-process` | `components/process.html` |
+| Finding files | `symfony-finder` | `components/finder.html` |
+| Files and paths | `symfony-filesystem` | `components/filesystem.html` |
+| Strings, slugs, inflection, emoji | `symfony-string` | `string.html` |
+| UUIDs and ULIDs | `symfony-uid` | `components/uid.html` |
+| Current time, mocking time | `symfony-clock` | `components/clock.html` |
+| User-submitted HTML | `symfony-html-sanitizer` | `html_sanitizer.html` |
+| How a route, service, template or config key resolves; checking a change | `symfony-lsp` | |
 
-## 3. Component catalog
+## Components without a skill
 
-Quick scan of Symfony components grouped by problem area. Use this when
-deciding between a Symfony component and a third-party library — for any
-row whose "Replaces" column matches what you're about to reach for, use
-the Symfony component (and read its skill).
+Before adding a third-party library, check the skills above and these. Use a
+third-party library only when none fits, and say so.
 
-### Network / I/O
+- JsonPath: `(new JsonCrawler($json))->find('$.store.book[*].author')` instead
+  of walking decoded arrays or a JSONPath package (`components/json_path.html`).
+- Semaphore: `$semaphoreFactory->createSemaphore('pdf-render', 3)` lets at
+  most 3 processes in at once, instead of counting in Redis
+  (`components/semaphore.html`). `framework.semaphore: 'lock://'` keeps
+  semaphores in the lock store.
+- ExpressionLanguage for user-defined rules instead of `eval()`; Mime's
+  `MimeTypesInterface::guessMimeType()` instead of `finfo`; Intl's `Countries`,
+  `Currencies`, `Languages`, `Timezones` instead of hard-coded lists.
+- AssetMapper: importmap and `asset-map:compile` instead of Webpack Encore or a
+  Node build; `import data from './data.json'` gives a Promise of the parsed JSON
+  (`frontend/asset_mapper.html`).
+- VarExporter: `DeepCloner::deepClone($value)` instead of
+  `unserialize(serialize($value))` (`components/var_exporter.html`).
+- Browser tests: JavaScript in a real browser with Panther (`testing/end_to_end.html`);
+  other sites with BrowserKit's `HttpBrowser` and DomCrawler instead of Goutte.
 
-| Component | Replaces | Skill |
-|-----------|----------|-------|
-| `symfony/http-client` | Guzzle, curl wrappers, file_get_contents for HTTP | `symfony-http-client` |
-| `symfony/mailer` | PHPMailer, SwiftMailer, vendor SMTP SDKs | `symfony-mailer` |
-| `symfony/notifier` | Twilio/Slack/Discord/Telegram SDKs for notifications | `symfony-notifier` |
-| `symfony/mime` | nesbot/MIME builders, custom MIME assembly | — |
+## Controllers and routing
 
-### Data & state
+- `#[Route]` is `Symfony\Component\Routing\Attribute\Route`.
+- `config/routes.yaml` imports `controllers: { resource: routing.controllers }`,
+  which loads the `#[Route]` attributes of every autoconfigured service, wherever
+  its class lives.
+- `'_query' => ['sort' => 'date']` among the parameters of `generateUrl()` or
+  `path()` always goes to the query string, also when a key matches a route
+  parameter.
+- Read request data from `$request->query`, `->request` (body) or `->attributes`.
+- An `int`, `float` or `bool` route argument whose value doesn't convert
+  (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
+- `#[MapRequestHeader] string $acceptLanguage` maps the `accept-language` header
+  (`name:` for another one); an `array` or `AcceptHeader` argument gets the
+  parsed values. A missing required header answers 400.
+- Controllers that don't extend `AbstractController` take its helpers from
+  `ControllerHelper`: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
+- Signed URLs: `$uriSigner->sign($url, $expiration)`, and `#[IsSignatureValid]`
+  on an action or controller class (`methods:` to limit it) rejects unsigned or
+  tampered requests with 404 and expired ones with 403.
+- `#[Cache]` (HttpKernel) sets HTTP cache headers; `etag:`, `lastModified:` and
+  `if:` take expressions or closures over the controller arguments.
 
-| Component | Replaces | Skill |
-|-----------|----------|-------|
-| `symfony/cache` | Direct Redis/Memcached/APCu clients | `symfony-cache` |
-| `symfony/lock` | Redis SETNX wrappers, flock helpers, custom mutexes | `symfony-lock` |
-| `symfony/semaphore` | Hand-rolled concurrency limits | — |
-| `symfony/rate-limiter` | Hand-rolled rate limit code, third-party limiters | `symfony-rate-limiter` |
-| `symfony/messenger` | php-amqplib direct use, vendor queue SDKs | `symfony-messenger` |
-| `symfony/scheduler` | Cron-based packages, hand-rolled scheduling | `symfony-scheduler` |
-| `symfony/workflow` | Hand-rolled state machines | `symfony-workflow` |
+## Services and configuration
 
-### Filesystem & process
+- Select a named autowiring alias with `#[Target('name')]` (bare `#[Target]`
+  uses the parameter name) rather than by the parameter name alone (deprecated).
+  `#[AsAlias(FormatterInterface::class, target: 'htmlFormatter')]` on a class
+  registers such an alias.
+- Inject tagged services with `#[AutowireIterator('app.handler')]` or
+  `#[AutowireLocator]`, indexed and ordered by `#[AsTaggedItem]` on the
+  services; default index and priority methods are deprecated.
+- PHP config files return arrays, `return App::config(['framework' => [...]]);`,
+  typed by the generated `config/reference.php`.
+- Put per-environment config in a `when@<env>` block in the package's file,
+  not in `config/packages/<env>/`.
+- URLs generated outside a request (commands, workers) take their host from
+  `framework.router.default_uri` (the `router.request_context.host` and `scheme`
+  parameters are deprecated).
 
-| Component | Replaces | Skill |
-|-----------|----------|-------|
-| `symfony/filesystem` | Raw `mkdir`, `rename`, `copy`, `unlink` | `symfony-filesystem` |
-| `symfony/finder` | `glob`, `scandir`, `RecursiveIteratorIterator` | `symfony-finder` |
-| `symfony/process` | `exec`, `shell_exec`, `proc_open` | `symfony-process` |
+## Twig and translation
 
-### Data transformation & validation
+- Twig functions, filters and tests: `#[AsTwigFunction('name')]`,
+  `#[AsTwigFilter]` or `#[AsTwigTest]` on public methods of any service; no
+  `AbstractExtension` needed.
+- A `TranslatableMessage` goes through `|trans` or `->trans($translator)`;
+  it can't be cast to string.
+  `StaticMessage` is a translatable that is never translated.
 
-| Component | Replaces | Skill |
-|-----------|----------|-------|
-| `symfony/serializer` | JMS Serializer, hand-rolled (de)serialization | `symfony-serializer` |
-| `symfony/validator` | Hand-rolled validation, respect/validation | `symfony-validator` |
-| `symfony/string` | Ad-hoc `mb_*` usage, custom slug functions | `symfony-string` |
-| `symfony/uid` | `ramsey/uuid` for most cases | `symfony-uid` |
-| `symfony/html-sanitizer` | HTMLPurifier | `symfony-html-sanitizer` |
-| `symfony/clock` | Direct `new \DateTimeImmutable()` (for testability) | `symfony-clock` |
-| `symfony/expression-language` | `eval`, custom rule DSLs | — |
+## Debugging
 
-### HTTP / framework essentials
-
-Already idiomatic when working in Symfony — listed for completeness, no
-companion skill needed.
-
-`symfony/http-foundation`, `symfony/routing`, `symfony/security-bundle`
-(see `symfony-security`), `symfony/form`, `symfony/twig-bundle`,
-`symfony/translation`, `symfony/console` (see `symfony-console`),
-`symfony/dependency-injection`, `symfony/event-dispatcher`,
-`symfony/yaml`, `symfony/config`, `symfony/runtime`, `symfony/asset`,
-`symfony/asset-mapper`, `symfony/web-link`.
-
-### Testing / crawling
-
-`symfony/panther`, `symfony/dom-crawler`, `symfony/browser-kit`,
-`symfony/css-selector`. See the `symfony-testing` skill.
-
-## 4. Decision rule
-
-When picking an approach:
-
-1. **Task-shaped work** (routes, entities, console commands, events,
-   security, tests, config) — open the matching reference or companion
-   skill and follow its patterns. Don't invent a new convention.
-2. **Component choice** — before `composer require`-ing a third-party
-   library, check the catalog above. If a Symfony component covers the
-   use case, use it; only fall back to a third-party library when the
-   Symfony component genuinely doesn't fit (call that out explicitly).
-3. **Configuration** — for any `framework:` key, consult
-   [framework-config.md](references/framework-config.md) before
-   guessing the option name or value.
-4. **All examples target Symfony 7.4, 8.0 and newer.** Patterns from older
-   versions (`MessageHandlerInterface`, route YAML when attributes work,
-   public service ids) are out of scope.
-
-## Flex aliases
-
-Many components are installable by short name when Flex is present:
-
-```
-composer require lock           # symfony/lock
-composer require http-client    # symfony/http-client
-composer require mailer         # symfony/mailer
-composer require cache          # already in symfony/framework-bundle
-composer require messenger      # symfony/messenger
-composer require notifier       # symfony/notifier
-composer require scheduler      # symfony/scheduler
-composer require workflow       # symfony/workflow
-composer require uid            # symfony/uid
-composer require validator      # symfony/validator
-composer require serializer     # symfony/serializer-pack
-composer require security       # symfony/security-bundle
-composer require form           # symfony/form
-composer require twig           # symfony/twig-bundle
-composer require translation    # symfony/translation
-composer require test           # symfony/test-pack
-composer require maker --dev    # symfony/maker-bundle
-composer require profiler --dev # symfony/web-profiler-bundle
-```
-
-Prefer aliases — they install the matching recipe (config, env vars, services).
+- `bin/console --profile -v <command>` profiles a command run (dev environment;
+  the link opens it in the web profiler).

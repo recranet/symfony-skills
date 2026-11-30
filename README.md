@@ -1,122 +1,96 @@
 # symfony-skills
 
-Claude Code skills for Symfony 7.4, 8.0 or newer. Keeps Claude on idiomatic patterns —
-routing, doctrine, security, console, events, testing, framework config —
-and reaching for first-party components instead of vendor libraries.
+Claude Code skills for Symfony projects. They give Claude the APIs, deprecations
+and house conventions of one Symfony version, and steer it to first-party
+components instead of vendor libraries.
 
-## What's included
+## Branches
 
-This repo is a **skill family**: a core `symfony/` skill for cross-cutting
-concerns, plus one `symfony-<component>/` skill per Symfony component. Each
-directory is a named skill (`SKILL.md`, optionally with `references/`), so
-`npx skills` can bundle them individually or all together.
+The repo follows the Symfony branching model: one branch per maintained Symfony
+version, each describing exactly that version.
 
-### Core skill
+| Branch | Symfony |
+|--------|---------|
+| `7.4` | 7.4 LTS |
+| `8.1` | 8.0 and 8.1 |
+| `8.2` | 8.2, the default branch |
 
-- **`symfony/`** — the hub. Version gating, project layout, a task index
-  routing every common job to the right reference or companion skill, and a
-  catalog of ~40 components grouped by problem area. On-demand references:
-  - `project-layout.md` — directory layout, tooling, autowiring conventions
-  - `controllers-and-routing.md` — `#[Route]`, `#[MapRequestPayload]`, `#[MapEntity]`
-  - `events.md` — `#[AsEventListener]`, kernel events, custom events
-  - `framework-config.md` — the full `framework:` config tree
-  - `debugging.md` — debug commands, profiling
+Install the skills from the branch that matches the project's
+`symfony/framework-bundle`. How changes move between branches is described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Component skills
+## Skills
 
-One skill per component, grouped by Symfony component. Each contains the
-full when-to-use / install / minimal example / patterns / gotchas guidance:
+This branch describes Symfony 8.1. Each directory is a skill (`SKILL.md`,
+sometimes with `references/` for house conventions).
 
 | Skill | Covers |
 |-------|--------|
-| `symfony-doctrine` | Entities, repositories, migrations, query patterns; `references/imports.md` for memory-safe batch imports |
-| `symfony-console` | `#[AsCommand]`, input/options, `SymfonyStyle` |
-| `symfony-security` | Firewalls, authenticators, voters, password hashing |
-| `symfony-testing` | `KernelTestCase`, `WebTestCase`, Panther |
-| `symfony-messenger` | Messages, handlers, transports, routing conventions, flush ownership |
-| `symfony-scheduler` | `#[AsPeriodicTask]` / `#[AsCronTask]`, schedules |
-| `symfony-http-client` | Outbound HTTP, retries, scoped clients, `MockHttpClient` |
-| `symfony-mailer` | Email, transports, Mailpit in dev |
-| `symfony-notifier` | Chat / SMS / push notifications |
-| `symfony-cache` | Pools, cache contracts, Redis/Memcached/APCu |
-| `symfony-lock` | Mutexes, TTLs, blocking acquire |
-| `symfony-rate-limiter` | Token bucket, windows, reservations |
+| `symfony` | The hub: routes every task to its skill, lists the components without a skill, and holds the version's facts for controllers, routing, services, configuration, Twig and translation |
+| `symfony-doctrine` | Entities, migrations, `#[MapEntity]`, ORM 3 and DBAL 4; `references/imports.md` for memory-safe batch imports |
+| `symfony-console` | Invokable `#[AsCommand]` commands, input attributes, prompts, `SymfonyStyle` |
+| `symfony-tui` | Full-screen and interactive terminal UIs |
+| `symfony-security` | Firewalls, authenticators, access tokens, OIDC login, voters, CSRF |
+| `symfony-form` | Forms and multi-step form flows |
+| `symfony-validator` | Constraint attributes, custom constraints, groups |
+| `symfony-serializer` | Serialization, groups, name converters, request payload DTOs |
+| `symfony-object-mapper` | Mapping between DTOs, entities and API resources |
+| `symfony-json-streamer` | Reading and writing large JSON as a stream |
+| `symfony-type-info` | PHP types for JsonStreamer, Serializer and PropertyInfo |
+| `symfony-testing` | `KernelTestCase`, `WebTestCase`, the test container, test database isolation |
+| `symfony-messenger` | Messages, handlers, transports; routing, flush ownership, sync vs async, outbox |
+| `symfony-scheduler` | `#[AsCronTask]` / `#[AsPeriodicTask]`, schedule providers |
+| `symfony-mailer` | Email, transports, async sending |
+| `symfony-notifier` | Chat, SMS and push notifications |
+| `symfony-webhook` | Receiving and sending webhooks, RemoteEvent consumers |
+| `symfony-http-client` | Outbound HTTP, scoped clients, retries, caching, `MockHttpClient` |
+| `symfony-cache` | Pools, cache contracts, tags, backends |
+| `symfony-lock` | Locks, TTLs, stores |
+| `symfony-rate-limiter` | Limiter policies, reservations, login throttling |
 | `symfony-workflow` | State machines, transitions, guards |
-| `symfony-serializer` | Normalizers, groups, DTO mapping |
-| `symfony-validator` | Constraint attributes, custom constraints |
-| `symfony-string` | `UnicodeString`, slugger |
-| `symfony-uid` | UUIDs / ULIDs, Doctrine types |
+| `symfony-process` | Running external processes |
+| `symfony-finder` | Finding and iterating files |
+| `symfony-filesystem` | Filesystem operations, atomic writes, paths |
+| `symfony-string` | Unicode strings, slugger, inflector, emoji |
+| `symfony-uid` | UUIDs and ULIDs, Doctrine types |
 | `symfony-clock` | Testable time, `MockClock` |
 | `symfony-html-sanitizer` | Sanitizing user-submitted HTML |
-| `symfony-process` | Running external processes |
-| `symfony-finder` | Finding / iterating files |
-| `symfony-filesystem` | Filesystem operations, atomic writes |
-| `symfony-ddev` | Running commands through ddev, managed `.env.local`, workers, Mailpit, add-ons, XHGui |
-
-Each skill follows the same shape: when to use, what you need, minimal
-example, common patterns, gotchas, links to the official Symfony docs.
-
-## Requirements
-
-- Symfony 7.4 or higher. The skills activate when Claude detects a Symfony
-  project (composer.json requires `symfony/framework-bundle` at ^7.4, or
-  the repo has `bin/console` and `config/packages/`) and the task matches
-  a skill's domain.
-- Claude Code with skill support.
-
-## Tooling — ddev when present
-
-In a project with `.ddev/config.yaml`, the `symfony-ddev` skill runs every PHP,
-Composer and console command in the ddev web container.
+| `symfony-lsp` | Symfony Language Tools: how names resolve, `symfony lsp:check` |
+| `symfony-ddev` | Running commands in a project with `.ddev/config.yaml` |
 
 ## Installation
 
-Install via [`npx skills`](https://github.com/anthropics/skills):
+Install with [`npx skills`](https://github.com/vercel-labs/skills):
 
 ```sh
 npx skills add recranet/symfony-skills
 ```
 
-Or from a local clone:
+This installs the default branch. For another Symfony version, pass the branch:
 
 ```sh
-git clone https://github.com/recranet/symfony-skills.git
-npx skills add ./symfony-skills
+npx skills add https://github.com/recranet/symfony-skills/tree/7.4
 ```
 
-This copies the skills into your local agent environment. Install everything
-for full coverage, or cherry-pick the component skills you need — the core
-`symfony/` skill is recommended in all cases since it routes tasks to the
-others. Restart Claude Code or run `/skill reload` to pick them up.
+Install all skills, or at least the `symfony` hub plus the component skills you
+need: the hub routes tasks to the others.
 
 ## Verifying it's active
 
-Open a Symfony 7.4 or 8.0 project in Claude Code and try one of these:
+Open a Symfony project in Claude Code and try:
 
-- "Add a controller for `GET /health` that returns `{"ok": true}`" — Claude
-  should reach for `#[Route]` and `AbstractController::json()`.
-- "I need to dedupe a webhook handler so it doesn't run twice" — Claude
-  should propose `symfony/lock` with a TTL, not a Redis SETNX wrapper.
-- "Make me a console command that backfills user data" — Claude should
-  scaffold an `#[AsCommand]` class using `SymfonyStyle`.
-- "Add a Doctrine entity for `Invoice` and a migration" — Claude should run
-  `make:entity` followed by `make:migration`.
+- "Add a controller for `GET /health` that returns `{"ok": true}`": Claude
+  should use `#[Route]` and `$this->json()`.
+- "Make sure the webhook handler doesn't run twice": Claude should reach for
+  `symfony/lock`, not a Redis SETNX wrapper.
+- "Make a console command that backfills user data": Claude should write an
+  invokable `#[AsCommand]` class and follow the batch import rules of
+  `symfony-doctrine`.
 
 ## Contributing
 
-To add or improve guidance:
-
-1. For a new component, create `symfony-<component>/SKILL.md` following the
-   existing template (frontmatter with a triggering-oriented description,
-   then when to use / what you need / minimal example / common patterns /
-   gotchas / docs links), and add it to the task index and component
-   catalog in `symfony/SKILL.md`.
-2. For cross-cutting guidance, edit or add a reference under
-   `symfony/references/`.
-3. Open a PR.
-
-To update existing guidance, edit the skill or reference file directly.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
