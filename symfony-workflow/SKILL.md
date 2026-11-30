@@ -9,14 +9,13 @@ description: State machines and workflows with symfony/workflow - places, transi
   several places at once; its marking property holds `['place' => tokenCount]`.
 - `places` may be left out (taken from the transitions), or be
   `'App\Enum\OrderStatus::*'` (a `FQCN::glob` over constants or enum cases).
-- Autowire with `#[Target('order')] WorkflowInterface $workflow`; the
-  parameter name `$orderStateMachine` (`$orderWorkflow` for a `workflow`) also
-  matches.
-- `$event->getWorkflow()` is deprecated: inject the workflow, or use
+- Autowire with `#[Target('order')] WorkflowInterface $workflow`; matching by
+  the parameter name alone (`$orderStateMachine`) is deprecated.
+- Events don't carry the workflow: inject it, or use
   `#[AutowireLocator('workflow', 'name')] ServiceLocator` and
   `->get($event->getWorkflowName())`.
 - `workflow:dump order --dump-format=mermaid|puml` (dot by default;
-  `--with-metadata`).
+  `--with-metadata`; `--with-listeners`, dot only).
 
 ## Backed-enum places
 
@@ -61,4 +60,4 @@ join: {from: [{place: leg_created, weight: 4}, top_created], to: finished}
 - `events_to_dispatch: ['workflow.completed']` limits the events (`[]`: none);
   guard events always fire.
 
-https://symfony.com/doc/7.4/workflow.html
+https://symfony.com/doc/8.1/workflow.html
