@@ -21,7 +21,7 @@ Install the skills from the branch that matches the project's
 
 ## Skills
 
-This branch describes Symfony 8.1. Each directory is a skill (`SKILL.md`,
+This branch describes Symfony 8.2. Each directory is a skill (`SKILL.md`,
 sometimes with `references/` for house conventions).
 
 | Skill | Covers |
@@ -37,6 +37,8 @@ sometimes with `references/` for house conventions).
 | `symfony-object-mapper` | Mapping between DTOs, entities and API resources |
 | `symfony-json-streamer` | Reading and writing large JSON as a stream |
 | `symfony-type-info` | PHP types for JsonStreamer, Serializer and PropertyInfo |
+| `symfony-json-schema` | JSON Schema generated from PHP classes and tool methods |
+| `symfony-key-management` | Encrypting application data with KMS or local keys |
 | `symfony-testing` | `KernelTestCase`, `WebTestCase`, the test container, test database isolation |
 | `symfony-messenger` | Messages, handlers, transports; routing, flush ownership, sync vs async, outbox |
 | `symfony-scheduler` | `#[AsCronTask]` / `#[AsPeriodicTask]`, schedule providers |
@@ -47,7 +49,7 @@ sometimes with `references/` for house conventions).
 | `symfony-cache` | Pools, cache contracts, tags, backends |
 | `symfony-lock` | Locks, TTLs, stores |
 | `symfony-rate-limiter` | Limiter policies, reservations, login throttling |
-| `symfony-workflow` | State machines, transitions, guards |
+| `symfony-workflow` | State machines, transitions, guards, `#[AsWorkflow]` classes |
 | `symfony-process` | Running external processes |
 | `symfony-finder` | Finding and iterating files |
 | `symfony-filesystem` | Filesystem operations, atomic writes, paths |

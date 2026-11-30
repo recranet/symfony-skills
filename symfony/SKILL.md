@@ -1,18 +1,18 @@
 ---
 name: symfony
-description: "Hub for Symfony 8.1 projects - routes every task to its symfony-* skill (Doctrine, Messenger, security, forms, testing, HTTP client, caching and more) and holds the 8.1 facts for controllers, routing, services, configuration, Twig and translation. Use for any task in a Symfony project, and before adding a third-party library that a Symfony component may replace."
+description: "Hub for Symfony 8.2 projects - routes every task to its symfony-* skill (Doctrine, Messenger, security, forms, testing, HTTP client, caching and more) and holds the 8.2 facts for controllers, routing, services, configuration, Twig and translation. Use for any task in a Symfony project, and before adding a third-party library that a Symfony component may replace."
 ---
 
-# Symfony 8.1
+# Symfony 8.2
 
-These skills describe Symfony 8.1. When the project's `symfony/framework-bundle`
+These skills describe Symfony 8.2. When the project's `symfony/framework-bundle`
 is another version, use the skills from the matching branch of
-recranet/symfony-skills instead. Symfony 8.0 projects use this branch too.
+recranet/symfony-skills instead.
 
 ## Skills
 
 Read the skill before writing code for its task. Docs pages are relative to
-https://symfony.com/doc/8.1/.
+https://symfony.com/doc/8.2/.
 
 | Task | Skill | Docs |
 |------|-------|------|
@@ -27,6 +27,8 @@ https://symfony.com/doc/8.1/.
 | Copying data between DTOs and entities | `symfony-object-mapper` | `object_mapper.html` |
 | Large JSON reads and writes, streamed JSON responses | `symfony-json-streamer` | `serializer/streaming_json.html` |
 | PHP types for JsonStreamer, Serializer, PropertyInfo | `symfony-type-info` | `components/type_info.html` |
+| JSON Schema of a class or tool method | `symfony-json-schema` | `components/json_schema.html` |
+| Encrypting application data, KMS keys | `symfony-key-management` | `key_management.html` |
 | Tests | `symfony-testing` | `testing.html` |
 | Queues, workers, side effects of writes | `symfony-messenger` | `messenger.html` |
 | Recurring work | `symfony-scheduler` | `scheduler.html` |
@@ -35,7 +37,7 @@ https://symfony.com/doc/8.1/.
 | Receiving and sending webhooks, delivery callbacks | `symfony-webhook` | `webhook.html` |
 | Outbound HTTP | `symfony-http-client` | `http_client.html` |
 | Caching | `symfony-cache` | `cache.html` |
-| Work that must not run twice at once | `symfony-lock` | `lock.html` |
+| Work that must not run twice at once, `#[Lock]` | `symfony-lock` | `lock.html` |
 | Rate limits, login throttling, `#[RateLimit]` | `symfony-rate-limiter` | `rate_limiter.html` |
 | Status fields with allowed transitions | `symfony-workflow` | `workflow.html` |
 | Running other programs | `symfony-process` | `components/process.html` |
@@ -63,7 +65,8 @@ third-party library only when none fits, and say so.
   `Currencies`, `Languages`, `Timezones` instead of hard-coded lists.
 - AssetMapper: importmap and `asset-map:compile` instead of Webpack Encore or a
   Node build; `import data from './data.json'` gives a Promise of the parsed JSON
-  (`frontend/asset_mapper.html`).
+  (`frontend/asset_mapper.html`). In debug mode a missing import throws
+  (`missing_import_mode: strict`).
 - VarExporter: `DeepCloner::deepClone($value)` instead of
   `unserialize(serialize($value))` (`components/var_exporter.html`).
 - Browser tests: JavaScript in a real browser with Panther (`testing/end_to_end.html`);
@@ -78,6 +81,11 @@ third-party library only when none fits, and say so.
 - `'_query' => ['sort' => 'date']` among the parameters of `generateUrl()` or
   `path()` always goes to the query string, also when a key matches a route
   parameter.
+- Routes without a controller: `template: 'static/privacy.html.twig'`,
+  `redirect_to_route: 'app_home'` or `redirect_to: 'https://…'` in YAML/PHP
+  route config (FrameworkBundle's `TemplateController`/`RedirectController` are
+  deprecated).
+- A controller returning `void` answers 204.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`.
 - An `int`, `float` or `bool` route argument whose value doesn't convert
   (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
@@ -88,9 +96,14 @@ third-party library only when none fits, and say so.
   `ControllerHelper`: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
 - Signed URLs: `$uriSigner->sign($url, $expiration)`, and `#[IsSignatureValid]`
   on an action or controller class (`methods:` to limit it) rejects unsigned or
-  tampered requests with 404 and expired ones with 403.
+  tampered requests with 404 and expired ones with 403. `sign()` without an
+  expiration is deprecated unless `framework.uri_signer.expiration` sets a
+  default; in Twig `url('route', {...})|sign_url`.
 - `#[Cache]` (HttpKernel) sets HTTP cache headers; `etag:`, `lastModified:` and
   `if:` take expressions or closures over the controller arguments.
+- After changing an object read from the session, `$session->set()` it again;
+  in-place changes saved without `set()` are deprecated
+  (`framework.session.isolate_attributes: true` hands out copies).
 
 ## Services and configuration
 
@@ -105,9 +118,28 @@ third-party library only when none fits, and say so.
   typed by the generated `config/reference.php`.
 - Put per-environment config in a `when@<env>` block in the package's file,
   not in `config/packages/<env>/`.
+- Component bundles (registered when installed) own their root config keys
+  (`cache`, `messenger`, `mailer`, ...); `framework.<key>` stays an alias, so
+  follow what the project's files use. Spelled differently at the root: `asset`
+  (`framework.assets`), `translation` (`framework.translator`) and `workflow`
+  (`framework.workflows`). Inspect with `debug:config <key>`;
+  `debug:config framework <key>` doesn't resolve.
+- `%env()%` in options that shape the container (service ids, `enabled:` flags,
+  `router.utf8`, firewall `stateless`) is resolved at compile time: rebuild the
+  container when it changes. DSNs and credentials stay runtime values.
 - URLs generated outside a request (commands, workers) take their host from
   `framework.router.default_uri` (the `router.request_context.host` and `scheme`
   parameters are deprecated).
+
+## Events
+
+- `#[AsEventListener(before: LocaleListener::class.'::onKernelRequest')]` (or
+  `after:`) orders a listener relative to another one, no priority needed.
+- The `event_dispatcher` service is compiled: calling `addListener()` or
+  `addSubscriber()` on it is deprecated. Declare listeners as services, or wrap
+  it in a `ScopedEventDispatcher` for temporary ones.
+- Autowire `Symfony\Contracts\EventDispatcher\EventDispatcherInterface`; the
+  component's interface alias is deprecated.
 
 ## Twig and translation
 
@@ -117,6 +149,9 @@ third-party library only when none fits, and say so.
 - A `TranslatableMessage` goes through `|trans` or `->trans($translator)`;
   it can't be cast to string.
   `StaticMessage` is a translatable that is never translated.
+- `'signup.terms'|trans_html({terms: {tag: 'a', attr: {href: '/terms'}}})`
+  renders the `<terms>…</terms>` part of the message as a link and escapes the
+  rest.
 
 ## Debugging
 
