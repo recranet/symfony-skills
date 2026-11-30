@@ -6,8 +6,7 @@ description: Idiomatic patterns for Symfony 7.4, 8.0 or newer projects - project
 # Symfony 7.4, 8.0 or newer Skill
 
 Helps with any task in a Symfony 7.4, 8.0 or newer project: idiomatic patterns,
-first-party components, and configuration. Examples target 7.4 and 8.0;
-newer features are version-gated (see "Version check" below).
+first-party components, and configuration.
 
 This is the hub of a skill family. Cross-cutting concerns (layout, routing,
 events, config, debugging, tooling) live here; each Symfony component has its
@@ -16,27 +15,6 @@ own companion skill named `symfony-<component>` (e.g. `symfony-messenger`,
 that skill for the patterns — don't improvise from memory.
 
 When `.ddev/config.yaml` exists, use the `symfony-ddev` skill for every PHP, Composer and console command.
-
-## Version check — gate version-specific features
-
-Some patterns in this skill family require a minimum Symfony version. Detect
-the installed version once per session before using them:
-
-```bash
-composer show symfony/framework-bundle --no-ansi | grep versions
-# fallback: grep '"symfony/framework-bundle"' composer.json
-```
-
-| Installed version | What applies |
-|-------------------|--------------|
-| >= 8.1 | Everything, including [whats-new-8.1.md](references/whats-new-8.1.md) |
-| 7.4 – 8.0 | Core references + [whats-new-7.4.md](references/whats-new-7.4.md); **no** 8.1 features |
-| < 7.4 | Core references only; skip both what's-new pages |
-
-Never suggest a feature from a what's-new page without confirming the
-version meets its gate. When a newer feature would be the ideal fit but
-the project's version is too old, use the classic pattern and mention the
-upgrade option.
 
 ## 1. Working in a Symfony project
 
@@ -87,8 +65,6 @@ Rows pointing at a `symfony-*` skill: read that skill before writing code.
 
 | Task | Where | Docs |
 |------|-------|------|
-| Use a Symfony 7.4 feature (requires >= 7.4) | [whats-new-7.4.md](references/whats-new-7.4.md) | https://symfony.com/blog/symfony-7-4-curated-new-features |
-| Use a Symfony 8.1 feature (requires >= 8.1) | [whats-new-8.1.md](references/whats-new-8.1.md) | https://symfony.com/blog/symfony-8-1-curated-new-features |
 | Add a route / controller | [controllers-and-routing.md](references/controllers-and-routing.md) | https://symfony.com/doc/7.4/controller.html |
 | React to an event | [events.md](references/events.md) | https://symfony.com/doc/7.4/event_dispatcher.html |
 | Debug routes / services / config / DB, profile a command | [debugging.md](references/debugging.md) | — |
@@ -204,10 +180,6 @@ When picking an approach:
 4. **All examples target Symfony 7.4, 8.0 and newer.** Patterns from older
    versions (`MessageHandlerInterface`, route YAML when attributes work,
    public service ids) are out of scope.
-5. **Version-gated features** — anything from
-   [whats-new-7.4.md](references/whats-new-7.4.md) or
-   [whats-new-8.1.md](references/whats-new-8.1.md) requires the version
-   check from "Version check" above to pass first.
 
 ## Flex aliases
 
