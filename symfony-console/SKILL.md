@@ -1,6 +1,6 @@
 ---
 name: symfony-console
-description: "Console commands with symfony/console - invokable #[AsCommand] classes, #[Argument]/#[Option]/#[MapInput] input mapping, #[Ask]/#[Interact] prompts, SymfonyStyle, LockableTrait, signals, CommandTester. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint or backfill script in a Symfony project, instead of a standalone PHP script."
+description: "Console commands with symfony/console - invokable #[AsCommand] classes, #[Argument]/#[Option]/#[MapInput] input mapping, #[Ask]/#[AskChoice]/#[Interact] prompts, method-based commands, value resolvers (services, entities, dates in __invoke()), SymfonyStyle, LockableTrait, signals, runCommand() tests. Use whenever creating or editing a CLI command, bin/console task, cron entrypoint or backfill script in a Symfony project, instead of a standalone PHP script."
 ---
 
 # symfony/console
@@ -10,14 +10,9 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
   extend `Command`. Extend `Command` only for the `initialize()`/`interact()`
   hooks; `configure()` + `execute()` is the legacy style. A `Command`
   subclass runs its `__invoke()` only when it does not override `execute()`.
+- Full-screen interactive terminal apps: use the `symfony-tui` skill.
 - `name`, `description`, `help`, `usages`, `aliases` and `hidden` go in
-  `#[AsCommand]` (keeps the command lazy), not in `configure()`. Static
-  `getDefaultName()`/`getDefaultDescription()` and `Application::add()` are
-  deprecated: use `#[AsCommand]` and `addCommand()`.
-- `__invoke()` accepts only `InputInterface`, `OutputInterface`,
-  `SymfonyStyle`, `Cursor`, `Application` and parameters mapped with
-  `#[Argument]`, `#[Option]` or `#[MapInput]`; any other type throws
-  "Unsupported type". Inject services in the constructor.
+  `#[AsCommand]` (keeps the command lazy), not in `configure()`.
 - Never `exit()`: return the exit code.
 
 ## Input
@@ -33,7 +28,7 @@ final class ExportOrdersCommand
     public function __invoke(
         SymfonyStyle $io,
         #[Argument(description: 'Target file'), Ask('Where should the export go?')] string $target,
-        #[Option] ?Format $format = null,         // backed enum
+        #[Option] Format $format = Format::Csv,   // backed enum
         #[Option(shortcut: 'l')] int $limit = 1000,
         #[Option] bool $dryRun = false,           // --dry-run
         #[Option] array $status = [],             // --status=new --status=paid
@@ -53,12 +48,40 @@ final class ExportOrdersCommand
   to `null`; `string|bool $x = false` (also `int|bool`, `float|bool`) takes an
   optional value (`--x` gives `true`).
 - Types: `string`, `int`, `float`, `bool`, `array` and backed enums (invalid
-  values fail with the list of valid ones; the cases become completions).
-  Defaults must be scalars, arrays or `null`: an enum case as default is a
-  `TypeError`, so an optional enum is `?Format $format = null`.
+  values fail with the list of valid ones; the cases become completions),
+  plus the types of the value resolvers below. Defaults may be objects
+  (`Format::Csv`, `new DatePoint('-1 week')`).
 - `#[Ask]` prompts for a missing value: only on required arguments (optional
   ones throw), yes/no for `bool`, `hidden: true` for secrets, skipped with
   `--no-interaction`.
+  `constraints: [new Assert\Email()]` re-asks until the answer is valid.
+- `#[AskChoice('Select a role', ['admin', 'editor'])]` asks a choice question;
+  a backed enum type supplies the choices, an `array` type makes it
+  multi-select (no default then).
+- `Symfony\Component\Console\Input\File\InputFile` with `#[Argument, Ask(...)]`
+  takes a path, or an image pasted in terminals that support it
+  (`isTempFile()`, `move()`, `getMimeType()`).
+
+## Value resolvers
+
+`__invoke()` parameters resolve like controller arguments:
+
+```php
+public function __invoke(
+    ReportGenerator $reports,                                    // any service
+    #[Autowire('%kernel.project_dir%')] string $projectDir,
+    #[Argument, MapEntity(mapping: ['user' => 'email'])] User $user,
+    #[Argument] Uuid $batch,                                     // Uuid, Ulid
+    #[Option, MapDateTime(format: 'Y-m-d')] ?\DateTimeImmutable $since = null,
+): int
+```
+
+- `MapEntity` is `Symfony\Bridge\Doctrine\Attribute\MapEntity` and
+  `MapDateTime` is `Symfony\Component\Console\Attribute\MapDateTime`. Entity,
+  date, UID and enum parameters still need `#[Argument]` or `#[Option]`.
+- Custom resolvers implement
+  `Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface`
+  (not HttpKernel's); `#[ValueResolver(Foo::class)]` targets one.
 
 ## Input DTOs and `#[Interact]`
 
@@ -83,9 +106,38 @@ public function __invoke(#[MapInput] ImportInput $input): int
 
 - Properties take the same attributes and rules as parameters; a property
   with `#[MapInput]` nests another DTO.
+- Validator constraints on the properties are checked after the input is
+  resolved (`#[MapInput(validationGroups: ['import'])]` selects groups) and
+  throw `InputValidationFailedException`. Without symfony/validator they are
+  silently ignored.
 - `#[Interact]` marks a public, non-static method on the command or the DTO;
   it accepts the same parameter types as `__invoke()`. The command's
   `#[Interact]` runs last.
+
+## Method-based commands
+
+```php
+#[AsCommand('app:user')]
+final class UserCommands
+{
+    public function __construct(private UserManager $users)
+    {
+    }
+
+    #[AsCommand('create', description: 'Create a user')] // app:user:create
+    public function create(#[Argument] string $email): int { /* ... */ }
+
+    #[AsCommand('delete', aliases: ['remove'])]          // app:user:delete, app:user:remove
+    public function delete(#[Argument, MapEntity] User $user): int { /* ... */ }
+}
+```
+
+- Method names and aliases are relative to the class-level name; repeating the
+  prefix (`app:user:create`) throws. Without a class-level attribute, methods
+  use full names. A `Command` subclass can't declare method-level commands.
+- The class-level attribute only sets the prefix, unless the class has
+  `__invoke()` (then that is the `app:user` command). `hidden: true` on it
+  hides all methods.
 
 ## Calling another command
 
@@ -122,14 +174,13 @@ console events). Run `cache:clear`/`cache:warmup` in a separate process.
 ## Tests
 
 ```php
-$application = new Application(self::bootKernel()); // FrameworkBundle's Application
-$tester = new CommandTester($application->find('app:export-orders'));
-$tester->setInputs(['orders.csv']);                   // answers to prompts
-$tester->execute(['--dry-run' => true]);              // flags take true
-$tester->assertCommandIsSuccessful();
+$result = static::runCommand('app:export-orders', ['--dry-run' => true], ['orders.csv']); // KernelTestCase; input, answers
+$this->assertCommandIsSuccessful($result); // also assertCommandFailed(), assertCommandIsInvalid()
 ```
+
+`ExecutionResult`: `getOutput()`, `getErrorOutput()`, `getDisplay()`, `statusCode`.
 
 `CommandTester` does not dispatch console events; use `ApplicationTester`
 (with `setAutoExit(false)`) for that.
 
-https://symfony.com/doc/7.4/console.html
+https://symfony.com/doc/8.1/console.html
