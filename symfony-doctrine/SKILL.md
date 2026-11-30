@@ -1,275 +1,110 @@
 ---
 name: symfony-doctrine
-description: Doctrine ORM in Symfony - entities, repositories, migrations, query patterns, and memory-safe batch imports. Use for any database or model work in a Symfony project - adding fields, relations, indexes, repositories, migrations, bulk updates or large imports - even if the user only mentions SQL.
+description: "Doctrine ORM in Symfony - entities, repositories, migrations, #[MapEntity] entity resolution, Doctrine listeners, UniqueEntity, ORM 3 and DBAL 4 API changes, and memory-safe batch imports. Use for any database or model work in a Symfony project - adding fields, relations, indexes, repositories, migrations, bulk updates or large imports - even if the user only mentions SQL."
 ---
 
-# Doctrine — entities, migrations, repositories
+# Doctrine ORM
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+Any command or job that loops over many rows (import, backfill, re-sync):
+read [references/imports.md](references/imports.md) before writing code. It
+holds the house rules: IDs first, `clear()` every iteration, relations
+fetched inside the loop, side effects of bulk SQL through sync-routed
+messages.
 
-## When to use
+## Versions and ORM 3
 
-You need to persist data in a relational DB — create/read/update/delete
-entities, write queries, manage schema with migrations.
+- Symfony 8 runs with DoctrineBundle 3: PHP 8.4, ORM 3.4+, DBAL 4.3+.
+- Mapping is attributes (or XML); annotation and YAML mapping are gone.
+- `flush()` and `clear()` take no arguments and act on the whole
+  UnitOfWork; `merge()` throws; `Query::iterate()` is `toIterable()`; entity
+  aliases (`'App:Product'`) are gone.
+- A failed `flush()` rolls back and closes the EntityManager: every later
+  call throws "The EntityManager is closed" until
+  `ManagerRegistry::resetManager()`. Don't catch and carry on with it.
+- Proxies are native PHP 8.4 lazy objects: `doctrine.yaml` has no
+  `auto_generate_proxy_classes`, `proxy_dir` or `proxy_namespace`, and
+  setting `enable_native_lazy_objects` is deprecated.
+- PostgreSQL with DBAL 4: `#[ORM\GeneratedValue]` (AUTO) makes IDENTITY
+  columns, not SERIAL/sequences, so on an older schema `make:migration`
+  alters the id columns.
+- ORM 3.7+: `QueryBuilder::orderBy()`/`addOrderBy()`, `Expr\OrderBy` and
+  `#[ORM\OrderBy]` take `\SortDirection::Ascending`/`Descending` (strings
+  are deprecated; `findBy()` keeps `'ASC'`), and `Paginator` is deprecated:
 
-For console commands that walk a large or growing dataset (imports,
-backfills, re-syncs — any "loop over every row" job), read
-[references/imports.md](references/imports.md) before writing code:
-it covers ID-first loops, per-iteration `clear()`, DBAL side effects,
-and sync-dispatched side effects.
+  ```php
+  use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
+  use Doctrine\ORM\Tools\Pagination\Window;
 
-## What you need
+  $page = (new OffsetPaginator())->paginate($qb, Window::fromPageNumberAndSize($pageNumber, 25));
+  $page->getTotalCount();
+  foreach ($page as $product) {}
+  ```
 
-```
-composer require orm                    # symfony/orm-pack
-composer require migrations             # doctrine/doctrine-migrations-bundle
-composer require maker --dev            # symfony/maker-bundle
-```
-
-Configure `DATABASE_URL` in `.env.local`. Then:
-
-```sh
-bin/console doctrine:database:create
-```
-
-## Minimal example — an entity
+## Entities
 
 ```php
-namespace App\Entity;
-
-use App\Repository\ProductRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
+use function Symfony\Component\Clock\now;
 
-#[ORM\Entity(repositoryClass: ProductRepository::class)]
-final class Product
+#[ORM\Id]
+#[ORM\Column(type: UuidType::NAME, unique: true)]
+private Uuid $id;
+
+#[ORM\Column]
+private \DateTimeImmutable $createdAt;
+
+public function __construct()
 {
-    #[ORM\Id]
-    #[ORM\Column(type: UuidType::NAME, unique: true)]
-    private Uuid $id;
-
-    #[ORM\Column(length: 255)]
-    private string $name;
-
-    #[ORM\Column(type: 'integer')]
-    private int $priceCents;
-
-    #[ORM\Column]
-    private \DateTimeImmutable $createdAt;
-
-    public function __construct(string $name, int $priceCents)
-    {
-        $this->id = Uuid::v7();
-        $this->name = $name;
-        $this->priceCents = $priceCents;
-        $this->createdAt = new \DateTimeImmutable();
-    }
-
-    public function getId(): Uuid { return $this->id; }
-    public function getName(): string { return $this->name; }
-    public function getPriceCents(): int { return $this->priceCents; }
-    public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
+    $this->id = Uuid::v7();
+    $this->createdAt = now();
 }
 ```
 
-## Workflow
+- Current time through `now()` (or the `ClockInterface` service), never
+  `new \DateTimeImmutable()`, so tests can mock it. Date properties are
+  `\DateTimeImmutable`, never `\DateTime`. `DatePoint` columns
+  (`date_point`, `day_point`, `time_point`): see `symfony-clock`.
+- Inject the entity's repository class (a `ServiceEntityRepository`), not
+  `$em->getRepository(Product::class)`.
+- The connection comes from the `DATABASE_URL` env var; keep
+  `serverVersion` in it so DBAL doesn't connect to detect the platform.
 
-### Create an entity
+## Migrations
 
-```
-bin/console make:entity Product
-```
+- After every mapping change: `make:migration`, review the SQL, then
+  `doctrine:migrations:migrate`. Never write a migration by hand or change
+  the schema manually; `doctrine:schema:update --force` is for
+  throwaway sandboxes only.
+- Test database: `doctrine:migrations:migrate --env=test`, or
+  `doctrine:schema:create --env=test` without migrations.
+- Inspect data with `bin/console dbal:run-sql 'SELECT ...'`: read-only
+  inspection, never for schema or data changes.
 
-Interactive — adds fields one at a time, generates the class and (empty)
-repository.
+## Entity arguments (`#[MapEntity]`)
 
-### Generate a migration after schema changes
+- `{id}` in the route resolves with `find()`. Any other property needs
+  explicit mapping: `#[Route('/product/{slug:product}')]` or
+  `#[MapEntity(mapping: ['slug' => 'slug'])]`; route wildcards are not
+  matched to entity fields automatically. Don't set
+  `doctrine.orm.controller_resolver.auto_mapping` (deprecated).
+- A nullable argument gets `null` instead of a 404; `message:` replaces the
+  404 text in dev only.
+- Custom lookup: `#[MapEntity(expr: 'repository.findOneBySlug(slug)')]`
+  (ExpressionLanguage; `repository`, `request` and route parameters are
+  variables). An expression returning a list needs `class:` and an
+  `iterable` argument.
+- Console commands resolve entities the same way
+  (`#[Argument, MapEntity]`): see `symfony-console`.
 
-```
-bin/console make:migration
-```
+## Listeners and validation
 
-**Always use `make:migration`** (don't write migrations by hand). Review
-the generated SQL, then:
+- Side effects of persisting go in `#[AsDoctrineListener(event:
+  Events::prePersist)]` or `#[AsEntityListener]` services, not lifecycle
+  callbacks on the entity. None of them run for bulk DQL or DBAL writes
+  (see imports.md).
+- `#[UniqueEntity('email')]` is a class-level constraint from the bridge;
+  `repositoryMethod:` for a custom lookup.
 
-```
-bin/console doctrine:migrations:migrate
-```
-
-In tests:
-
-```
-bin/console doctrine:migrations:migrate --env=test
-# or
-bin/console doctrine:schema:create --env=test  # without migrations
-```
-
-### Repositories
-
-```php
-namespace App\Repository;
-
-use App\Entity\Product;
-use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\Persistence\ManagerRegistry;
-
-/**
- * @extends ServiceEntityRepository<Product>
- */
-final class ProductRepository extends ServiceEntityRepository
-{
-    public function __construct(ManagerRegistry $registry)
-    {
-        parent::__construct($registry, Product::class);
-    }
-
-    /** @return Product[] */
-    public function findCheaperThan(int $cents): array
-    {
-        return $this->createQueryBuilder('p')
-            ->where('p.priceCents < :cents')
-            ->setParameter('cents', $cents)
-            ->orderBy('p.priceCents', 'ASC')
-            ->getQuery()
-            ->getResult();
-    }
-}
-```
-
-Inject by class — autowiring handles it:
-
-```php
-public function __construct(private ProductRepository $products) {}
-
-$cheap = $this->products->findCheaperThan(1000);
-```
-
-### Persisting
-
-```php
-use Doctrine\ORM\EntityManagerInterface;
-
-public function __construct(private EntityManagerInterface $em) {}
-
-public function create(string $name, int $price): Product
-{
-    $product = new Product($name, $price);
-    $this->em->persist($product);
-    $this->em->flush();
-    return $product;
-}
-```
-
-For updates, just mutate the entity and `flush()` — no `persist()` needed.
-
-For deletes:
-
-```php
-$this->em->remove($product);
-$this->em->flush();
-```
-
-## Common patterns
-
-### Relations
-
-```php
-#[ORM\ManyToOne(targetEntity: Category::class, inversedBy: 'products')]
-#[ORM\JoinColumn(nullable: false)]
-private Category $category;
-
-// inverse side:
-#[ORM\OneToMany(mappedBy: 'category', targetEntity: Product::class)]
-private Collection $products;
-```
-
-### Enum columns (PHP 8.1+ enums)
-
-```php
-enum OrderStatus: string {
-    case Pending = 'pending';
-    case Paid = 'paid';
-    case Shipped = 'shipped';
-}
-
-#[ORM\Column(enumType: OrderStatus::class)]
-private OrderStatus $status;
-```
-
-### Embeddables
-
-```php
-#[ORM\Embedded(class: Money::class)]
-private Money $price;
-```
-
-### Lifecycle callbacks
-
-Prefer event listeners with `#[AsDoctrineListener]` over entity-level
-`@HasLifecycleCallbacks` — keeps entities clean.
-
-```php
-use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
-use Doctrine\ORM\Event\PrePersistEventArgs;
-use Doctrine\ORM\Events;
-
-#[AsDoctrineListener(event: Events::prePersist)]
-final class TimestampableListener
-{
-    public function prePersist(PrePersistEventArgs $args): void { /* … */ }
-}
-```
-
-### Pagination — `Paginator`
-
-```php
-use Doctrine\ORM\Tools\Pagination\Paginator;
-
-$qb = $repo->createQueryBuilder('p')
-    ->orderBy('p.createdAt', 'DESC')
-    ->setFirstResult($offset)
-    ->setMaxResults($limit);
-
-$paginator = new Paginator($qb);
-$total = count($paginator);
-$items = iterator_to_array($paginator);
-```
-
-### Bulk operations — iterate, batch flush
-
-```php
-$batchSize = 100;
-$i = 0;
-foreach ($iterable as $row) {
-    $em->persist(new Entity($row));
-    if (++$i % $batchSize === 0) {
-        $em->flush();
-        $em->clear(); // detach to free memory
-    }
-}
-$em->flush();
-```
-
-## Gotchas
-
-- **Always run `make:migration` after schema changes.** Never edit the DB
-  manually in dev or write a migration by hand.
-- `doctrine:schema:update --force` is for sandboxes only. Migrations are
-  the source of truth in any real environment.
-- `flush()` is per-EntityManager. Don't call it in tight loops without
-  `clear()` — Unit of Work grows unbounded.
-- Avoid the `Repository` annotation pattern of injecting and then using
-  `$em->getRepository(Foo::class)` — inject the specific
-  `FooRepository` instead.
-- Lazy-loading proxies + serialization can produce surprises. For DTOs
-  reaching the wire, prefer the serializer with explicit groups or
-  hydrate plain arrays via DQL `NEW App\Dto\X(...)` syntax.
-- Don't store `\DateTime` (mutable) — always `\DateTimeImmutable`.
-
-## Docs
-
-- Doctrine + Symfony: https://symfony.com/doc/7.4/doctrine.html
-- Migrations bundle: https://symfony.com/doc/current/bundles/DoctrineMigrationsBundle/index.html
-- ORM mapping reference: https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/attributes-reference.html
+https://symfony.com/doc/8.1/doctrine.html
