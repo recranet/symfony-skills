@@ -23,6 +23,6 @@ description: File and path operations with symfony/filesystem - Filesystem (mkdi
 - Use `Path::makeRelative()`/`makeAbsolute()`, not
   `Filesystem::makePathRelative()` (absolute paths only, trailing slash).
 - `Path::isBasePath($base, $path)` for "is inside" checks (`/base` vs
-  `/basefoo`).
+  `/basefoo`; an empty `$base` is deprecated, pass `/`).
 
-https://symfony.com/doc/8.1/components/filesystem.html
+https://symfony.com/doc/8.2/components/filesystem.html
