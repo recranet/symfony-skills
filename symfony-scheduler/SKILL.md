@@ -27,8 +27,9 @@ final class SyncFeedsCommand
   `#monthly`, `#midnight` (between 0:00 and 2:59). Hashed day-of-month is 1-28.
 - `every()` takes no comma-separated weekdays (use cron); without `from` the first
   run is one period after the worker starts.
-- Schedule `<name>` runs only while `messenger:consume scheduler_<name>` runs; its
-  transport is registered automatically.
+- Schedule `<name>` runs only while `messenger:consume scheduler_<name>` runs (a regex
+  such as `'scheduler_.*'` consumes them all); its transport is registered
+  automatically.
 - The scheduler worker handles scheduled messages itself, ignoring
   `framework.messenger.routing`: a slow task delays the rest of the schedule. Send
   work elsewhere with `transports: 'async'` or `new RedispatchMessage($message,
@@ -77,4 +78,4 @@ final class DefaultSchedule implements ScheduleProviderInterface
   swallows the error.
 - `debug:scheduler` lists the next runs.
 
-https://symfony.com/doc/7.4/scheduler.html
+https://symfony.com/doc/8.1/scheduler.html
