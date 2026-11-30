@@ -21,7 +21,8 @@ final class SyncFeedsCommand
   (`method:`, `arguments:` as named arguments); on a command a `RunCommandMessage`
   (`arguments: 'foo --bar=1'` as a CLI string). Other options: `schedule` (default
   `default`), `jitter` (seconds), `timezone` (cron), `from`/`until` (periodic),
-  `transports`.
+  `transports`, `env` (`'prod'` or a list; all environments when empty) and `stamps`
+  (classes, not instances: `[DelayStamp::class => [5000], SomeStamp::class]`).
 - Cron needs `dragonmantank/cron-expression`. `#` picks a stable value per message to
   spread load: `# # * * *`, ranges `#(0-7)`, aliases `#hourly`, `#daily`, `#weekly`,
   `#monthly`, `#midnight` (between 0:00 and 2:59). Hashed day-of-month is 1-28.
@@ -30,12 +31,35 @@ final class SyncFeedsCommand
 - Schedule `<name>` runs only while `messenger:consume scheduler_<name>` runs (a regex
   such as `'scheduler_.*'` consumes them all); its transport is registered
   automatically.
-- The scheduler worker handles scheduled messages itself, ignoring
-  `framework.messenger.routing`: a slow task delays the rest of the schedule. Send
-  work elsewhere with `transports: 'async'` or `new RedispatchMessage($message,
-  'async')` (transport name required); it then carries a `ScheduledStamp`. The
-  handlers of `ServiceCallMessage`, `RunCommandMessage` and `RedispatchMessage`
-  require signed messages: see symfony-messenger.
+- The scheduler worker handles scheduled messages itself (a slow task delays the rest
+  of the schedule) unless `scheduler.use_messenger_routing: true`, which sends them to
+  the senders configured for their class; a class without a sender still runs in the
+  worker. Leaving the option unset is deprecated (it becomes `true` in 9.0).
+- Attribute tasks are `ServiceCallMessage`/`RunCommandMessage`, so routing the task's
+  own class does nothing: route those classes or set `transports:`, which wins over
+  routing. `new RedispatchMessage($message, 'async')` does the same in a provider;
+  without transport names it goes to the class's senders. Middleware and scheduler
+  events see the wrapped message, which carries a `ScheduledStamp`. Attribute tasks
+  routed off the worker need a signing transport (symfony-messenger).
+- A routed message must be serializable. `PreRunEvent`, `PostRunEvent` and
+  `FailureEvent` fire twice per run: in the scheduler worker (`getResult()` is `null`)
+  and in the consuming worker. In the consuming worker `MessageContext::$trigger` is a
+  `SerializedTrigger` whose `getNextRunDate()` throws; read `nextTriggerAt`.
+
+```yaml
+scheduler:
+    use_messenger_routing: true
+    schedules:
+        default:
+            stateful: true
+            process_only_last_missed_run: true
+```
+
+- `framework.scheduler` is an alias of the `scheduler` root key (SchedulerBundle,
+  shipped by symfony/scheduler).
+- `stateful: true` keeps the state in `cache.scheduler` and, when `lock.factory`
+  exists, locks the schedule; point `cache_pool`/`lock_factory` at shared stores on
+  multi-host setups. It covers attribute tasks and provider schedules alike.
 
 ## Schedule providers
 
@@ -56,12 +80,14 @@ final class DefaultSchedule implements ScheduleProviderInterface
 ```
 
 - One provider per schedule name (a second one throws). Attribute tasks with the same
-  schedule name are added to the provider's schedule, so a provider that only sets
-  `stateful()` and `lock()` gives attribute tasks state and a lock.
-- Build with `add()`: `with()` returns a fresh `Schedule`, dropping a lock or state set
-  before it.
+  schedule name are added to the provider's schedule.
+- Build with `add()`. `with()` is deprecated: it returns a fresh `Schedule`, dropping a
+  lock, state or listeners set before it; `clone` a schedule to derive one.
 - Memoize the `Schedule`: `add()`, `remove()`, `removeById()` and `clear()` at runtime
   restart the trigger heap, but only in the worker process holding that instance.
+  When the tasks come from data edited elsewhere, read it in the provider and call
+  the `WorkerRestarter` service with `'scheduler_default'` after each change
+  (`messenger:stop-workers scheduler_default` from the CLI).
 - Without `stateful()` a restarted worker forgets the last run: runs missed while it
   was down are skipped and periodic triggers restart their period. With it every
   missed run fires, unless `processOnlyLastMissedRun(true)` (the bool is required).
@@ -71,11 +97,12 @@ final class DefaultSchedule implements ScheduleProviderInterface
   exceed the time to handle all messages due at once, or another worker takes over and
   runs them again; send long tasks to a transport. Across hosts, lock store and cache
   must be shared (the default `lock.factory` is host-local, see symfony-lock).
-- `before()`, `after()` and `onFailure()` throw unless the schedule was built with
-  `new Schedule($dispatcher)`, and add the listener to that dispatcher: with the
-  app's `event_dispatcher` it runs for the messages of every schedule.
+- `before()`, `after()` and `onFailure()` register on the schedule itself and run for
+  its messages only; passing a dispatcher to `new Schedule()` is deprecated.
   `PreRunEvent::shouldCancel(true)` skips the message, `FailureEvent::shouldIgnore(true)`
   swallows the error.
+- `new ExcludeTimeOfDayTrigger($inner, '23:00', '04:00', ?$timezone)` skips the same
+  window every day (it may span midnight).
 - `debug:scheduler` lists the next runs.
 
-https://symfony.com/doc/8.1/scheduler.html
+https://symfony.com/doc/8.2/scheduler.html
