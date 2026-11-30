@@ -21,9 +21,16 @@ description: Run external processes with symfony/process - Process, PhpSubproces
 - `ProcessFailedException` (from `mustRun()`) includes stdout and stderr in its
   message.
 - `setIgnoredSignals([SIGINT])` stops signal forwarding to the child.
+- `inheritStdio()` gives the child PHP's own stdin/stdout/stderr (the script's
+  redirects and pipes apply, unlike `setTty()`). Output is not captured or
+  passed to callbacks, `setInput()` still overrides stdin; TTY, idle timeout,
+  `getIterator()` and `waitUntil()` throw. Ctrl+C reaches both: to survive it
+  use a no-op `pcntl_signal(SIGINT, ...)` handler (not `SIG_IGN`, the child
+  inherits it) and catch `ProcessSignaledException`.
 - Dispatch `new RunProcessMessage([...])` (or `RunProcessMessage::fromShellCommandline()`)
   to run a process in a Messenger worker: the handler `mustRun()`s it and
   returns a `RunProcessContext`; on failure it throws
-  `RunProcessFailedException` (`->context`).
+  `RunProcessFailedException` (`->context`). Route it to a transport with
+  `sign: true` (see symfony-messenger).
 
-https://symfony.com/doc/8.1/components/process.html
+https://symfony.com/doc/8.2/components/process.html
