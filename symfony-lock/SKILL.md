@@ -1,122 +1,69 @@
 ---
 name: symfony-lock
-description: Prevent concurrent execution with symfony/lock - mutexes, TTLs and refresh, blocking acquire, shared stores. Use whenever a Symfony task must not run twice at once - overlapping crons, webhook dedupe, serialized access to a resource - even if the user asks for Redis SETNX or flock.
+description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL and refresh(), blocking and shared locks, flock/semaphore/Redis/database stores, named lock factories, Messenger DeduplicateStamp. Use whenever a Symfony task must not run twice at once - overlapping crons, duplicate webhooks or messages, serialized access to a resource - even if the user asks for Redis SETNX, flock() or SELECT ... FOR UPDATE."
 ---
 
 # symfony/lock
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
-
-## When to use
-
-You need to prevent concurrent execution of a code path — either across
-processes on one host or across hosts in a cluster. Use cases: cron jobs that
-must not overlap, deduplicating webhook handling, serialising access to a
-shared resource.
-
-## Replaces
-
-- Hand-rolled Redis `SETNX` / `SET … NX EX` wrappers
-- `flock()` on lockfiles
-- Vendor-specific lock libraries (e.g., `php-lock/lock`, custom mutex classes)
-- Database `SELECT … FOR UPDATE` used purely as a mutex
-
-## Install
-
-```
-composer require symfony/lock
-```
-
-With Flex this also drops `config/packages/lock.yaml` and a `LOCK_DSN` env var.
-
-## Minimal example
-
 ```php
-use Symfony\Component\Lock\LockFactory;
-
-public function __construct(private LockFactory $lockFactory) {}
-
-public function run(): void
-{
-    $lock = $this->lockFactory->createLock('invoice-generation');
-    if (!$lock->acquire()) {
-        return; // someone else is already generating invoices
-    }
-    try {
-        $this->generateInvoices();
-    } finally {
-        $lock->release();
-    }
+$lock = $this->lockFactory->createLock('invoice-run-'.$customerId, ttl: 600);
+if (!$lock->acquire()) {
+    return;
 }
-```
-
-`LockFactory` is autowired by Flex from the default `lock` store
-(`%env(LOCK_DSN)%`, defaults to a flock store).
-
-## Common patterns
-
-### Blocking acquire with timeout
-
-```php
-$lock = $this->lockFactory->createLock('export');
-$lock->acquire(blocking: true); // waits forever
-// or, with a deadline:
-if (!$lock->acquireBlocking(timeout: 30.0)) {
-    throw new \RuntimeException('Could not acquire export lock in 30s');
-}
-```
-
-### Auto-expiring lock (recommended for crashable work)
-
-```php
-// expires after 300s even if the holder dies; refresh inside the work
-$lock = $this->lockFactory->createLock('long-job', ttl: 300.0, autoRelease: true);
-$lock->acquire();
 try {
-    foreach ($items as $item) {
+    foreach ($batches as $batch) {
+        $this->process($batch);
         $lock->refresh();
-        $this->process($item);
     }
 } finally {
     $lock->release();
 }
 ```
 
-### Multiple named stores
+- Keep the `Lock` object referenced while the work runs: it releases itself when
+  destructed, so `$factory->createLock('x')->acquire()` alone holds nothing.
+- `createLock()` defaults to a 300 s TTL. Expiring stores (Redis, Memcached,
+  PDO/DBAL table, MongoDB, DynamoDB) drop the lock after it even while the
+  holder still runs: pass a TTL longer than one step and `refresh()` between
+  steps; it throws `LockConflictedException` or `LockExpiredException` when the
+  lock was lost. flock, semaphore, PostgreSQL advisory and ZooKeeper ignore the
+  TTL and release when the process or connection ends.
+- `acquire(true)` waits with no timeout (stores without native blocking poll
+  every ~100 ms). There is no `acquireBlocking()`; for a deadline, loop over
+  `acquire()` with `usleep()`.
+- `acquireRead()` falls back to an exclusive lock unless the store shares
+  locks: only flock, Redis and PostgreSQL advisory do.
+- flock and semaphore are local to one host. Written literally in the config
+  they are scoped by `kernel.project_dir`, so two checkouts or release
+  directories of the same app don't see each other's locks; through an env var
+  (`LOCK_DSN=flock`) they are not scoped and every app on the server shares
+  their lock names: write `flock`/`semaphore` literally, or prefix the names.
 
-Use named lock factories when different lock semantics are needed (e.g., a
-Redis-backed cluster lock for cross-host, plus a local flock for per-host
-work):
+## Configuration
 
 ```yaml
-# config/packages/lock.yaml
 framework:
     lock:
-        cluster: '%env(REDIS_DSN)%'
-        local: 'flock'
+        default: '%env(LOCK_DSN)%'   # flock, semaphore, redis://..., pgsql+advisory:...
+        invoice: ['semaphore', 'redis://r2.docker']
 ```
 
-Autowire by parameter name:
+- Declaring named locks without `default` leaves no autowirable `LockFactory`.
+- Several stores form a `CombinedStore` that needs a majority (with two stores:
+  both).
+- A service id (written literally, not through an env var) reuses that
+  connection: a DBAL connection or `\PDO` gives the table-based store
+  (`lock_keys` table), a Redis client the Redis store.
+- Inject a named factory with `#[Target('invoice')] LockFactory $lockFactory`;
+  matching by parameter name alone (`$invoiceLockFactory`) is deprecated.
+- `LockableTrait` for commands: see symfony-console.
 
-```php
-public function __construct(
-    private LockFactory $clusterLockFactory,
-    private LockFactory $localLockFactory,
-) {}
-```
+## Messenger deduplication
 
-## Gotchas
+`$bus->dispatch($message, [new DeduplicateStamp('sync-'.$id, 300)])` drops the
+message while one with the same key is queued or being handled (3rd argument
+`true`: only while queued). It uses the default lock store, which must
+serialize keys for an async transport: flock, semaphore, PostgreSQL advisory
+and ZooKeeper throw `UnserializableKeyException`.
 
-- Without a TTL, a crashed process leaves a held lock until the store is
-  cleared. For anything that could crash, set a TTL and call `refresh()`.
-- The default Flex store is `flock` — single-host only. For multi-host, set
-  `LOCK_DSN` to a Redis, PDO, or Zookeeper DSN.
-- `acquire(true)` is blocking and has no timeout. Use `acquireBlocking()` with
-  an explicit timeout for production code.
-- Locks are not re-entrant. Acquiring the same lock twice in the same process
-  is undefined.
-
-## Docs
-
-https://symfony.com/doc/7.4/lock.html
+https://symfony.com/doc/8.1/lock.html
