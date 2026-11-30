@@ -1,128 +1,66 @@
 ---
 name: symfony-html-sanitizer
-description: Sanitize user-submitted HTML with symfony/html-sanitizer - allowed elements and attributes, custom sanitizers. Use whenever a Symfony project stores or renders user-provided HTML (WYSIWYG output, comments, rich text), even if the user asks for HTMLPurifier or strip_tags.
+description: Sanitize user-submitted HTML with symfony/html-sanitizer - named sanitizers, allowed elements, attributes and URLs, the form sanitize_html option and the Twig sanitize_html filter. Use whenever a Symfony project stores or renders user-provided HTML (WYSIWYG output, comments, rich text), even if the user asks for HTMLPurifier, strip_tags() or a regex.
 ---
 
 # symfony/html-sanitizer
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
-
-## When to use
-
-You're accepting HTML from users (rich-text fields, comments, imported
-content) and need to strip dangerous markup before storing or rendering.
-
-## Replaces
-
-- `ezyang/htmlpurifier` (HTMLPurifier)
-- `strip_tags()` (insufficient — leaves attributes)
-- Custom regex-based "sanitisers" (never trust these)
-
-## Install
-
-```
-composer require symfony/html-sanitizer
-```
-
-## Minimal example
-
-```php
-use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
-
-$config = (new HtmlSanitizerConfig())
-    ->allowSafeElements()                 // p, br, strong, em, ul, li, a, ...
-    ->allowLinkSchemes(['https', 'mailto']);
-
-$sanitizer = new HtmlSanitizer($config);
-$safe = $sanitizer->sanitize($untrusted);
-```
-
-In a Symfony app, configure once and inject:
-
-```yaml
-# config/packages/html_sanitizer.yaml
-framework:
-    html_sanitizer:
-        sanitizers:
-            user_comment:
-                allow_safe_elements: true
-                allow_link_schemes: ['https', 'mailto']
-                allow_relative_links: false
-                allow_relative_medias: false
-```
-
-```php
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
-
-public function __construct(private HtmlSanitizerInterface $userCommentSanitizer) {}
-
-$safe = $this->userCommentSanitizer->sanitize($input);
-```
-
-Autowire by parameter name `<sanitizerName>Sanitizer`.
-
-## Common patterns
-
-### Whitelist specific elements/attributes
-
-```php
-$config = (new HtmlSanitizerConfig())
-    ->allowElement('a', ['href', 'title'])
-    ->allowElement('img', ['src', 'alt'])
-    ->allowElement('p')
-    ->allowElement('strong')
-    ->blockElement('script')
-    ->dropElement('style');
-```
-
-`allow` = keep element with listed attributes only.
-`block` = drop element but keep children.
-`drop` = drop element AND children.
-
-### Restrict link schemes / hosts
-
-```php
-$config
-    ->allowLinkSchemes(['https'])
-    ->allowedLinkHosts(['example.com', 'docs.example.com'])
-    ->forceHttpsUrls(true);
-```
-
-### Different sanitiser per context
+Sanitize on write: the form option on the field that takes the HTML, or the
+sanitizer service before persisting HTML from anywhere else (API, import).
+Store the result and render it with `|raw`; don't sanitize again on read.
 
 ```yaml
 framework:
     html_sanitizer:
         sanitizers:
-            user_comment:        # restrictive
+            app.comment_sanitizer:
                 allow_safe_elements: true
-                allow_link_schemes: ['https', 'mailto']
-            editor_content:      # richer
-                allow_safe_elements: true
-                allow_static_elements: true
-                allow_link_schemes: ['https', 'mailto', 'tel']
-                allow_relative_links: true
+                allowed_link_schemes: ['https', 'mailto']
+                force_attributes:
+                    a: { rel: 'nofollow noopener' }
+                max_input_length: 100000
 ```
 
-### Sanitize as data flows in, render trusted
+```php
+$builder->add('body', TextareaType::class, [
+    'sanitize_html' => true,
+    'sanitizer' => 'app.comment_sanitizer',
+]);
 
-Sanitise on write, store the safe HTML, render with `|raw` in Twig. Don't
-sanitise on read — repeated sanitising can mangle valid input over time.
+public function __construct(
+    #[Target('app.comment_sanitizer')]
+    private HtmlSanitizerInterface $sanitizer,
+) {}
+```
 
-## Gotchas
+- URL keys take `allowed_`: `allowed_link_schemes`, `allowed_link_hosts`,
+  `allowed_media_schemes`, `allowed_media_hosts`; the others mirror the
+  methods (`allow_relative_links`, `allow_elements`, ...).
+- Without a target (`HtmlSanitizerInterface`, the `html_sanitizer` service, the
+  form option without `sanitizer`, `|sanitize_html`) you get the `default`
+  sanitizer, `allowSafeElements()` with the default URL rules.
+- Autowiring by parameter name alone is deprecated.
+- `sanitize_html` (TextType and subtypes) runs in `PRE_SUBMIT` (priority
+  10000), so transformers and validation see the sanitized value.
+- Twig: `{{ html|sanitize_html('app.comment_sanitizer') }}` for HTML that did
+  not pass through a sanitizer on write.
+- A named sanitizer starts empty, and anything not allowed is dropped together
+  with its children, text included. Start from `allow_safe_elements`;
+  `allow_static_elements` also keeps `class`, `style` and form controls (CSS
+  injection, click-jacking).
+- `default_action: block` (`defaultAction(HtmlSanitizerAction::Block)`)
+  removes unconfigured elements but keeps their children; `allow` keeps them
+  without attributes.
+- `allowElement('a', ['title'])` / `allow_elements: { a: ['title'] }` replaces
+  the element's attribute list: after safe elements, `a` loses `href`. `'*'`
+  is every W3C-known attribute, unsafe ones (`class`, `style`) included.
+  `allowAttribute('class', ['p'])` / `allow_attributes` is subtractive: it
+  also removes the attribute from every other allowed element.
+- URL defaults: link schemes `http`, `https`, `mailto`, `tel`; media schemes
+  `http`, `https`, `data` (so `data:` images pass); any host; relative links
+  and media are dropped.
+- `force_attributes` values are written verbatim, without URL sanitizing.
+- Input longer than `max_input_length` (default 20000 bytes) is silently
+  truncated; raise it for rich text, `-1` for no limit. Invalid UTF-8 returns `''`.
 
-- `allowSafeElements()` is a sensible default but explicit whitelists are
-  safer for unknown input.
-- Sanitising on output instead of on input makes auditing harder and risks
-  double-encoding bugs.
-- Don't combine `allowSafeElements()` with `blockElement('p')` — order
-  matters, but it's clearer to start from nothing and `allowElement()` what
-  you want.
-- This is HTML sanitisation, not XSS escaping for plain-text contexts.
-  For non-HTML contexts use Twig's autoescape.
-
-## Docs
-
-https://symfony.com/doc/7.4/html_sanitizer.html
+https://symfony.com/doc/8.1/html_sanitizer.html
