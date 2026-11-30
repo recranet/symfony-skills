@@ -27,9 +27,10 @@ final class PostVoter extends Voter
 }
 ```
 
-- Declare `?Vote $vote = null` on `voteOnAttribute()` (and on
-  `VoterInterface::vote()`). Reasons end up in logs, on the exception page and
-  in `AccessDecision::getMessage()`; `$vote->extraData[...]` carries any data.
+- `voteOnAttribute()` and `VoterInterface::vote()` take `?Vote $vote = null`;
+  an override without it is a fatal error. Reasons end up in logs, on the
+  exception page and in `AccessDecision::getMessage()`;
+  `$vote->extraData[...]` carries any data.
 - `Security::getAccessDecision($attribute, $subject)` and
   `getAccessDecisionForUser($user, ...)` return an `AccessDecision`
   (`->isGranted`, `->getMessage()`); Twig: `access_decision()`,
@@ -54,10 +55,13 @@ public function edit(Post $post): Response
   $subject): bool => $context->user === $subject->getAuthor(), subject: 'post')]`.
   `IsGrantedContext` has `token`, `user`, `isGranted()`, `isAuthenticated*()`,
   `isImpersonator()`. A closure subject receives
-  `(array $args, Request $request)`.
+  `(array $args, Request $request, ?object $controller)`.
+- Controller attributes run in declaration order, class attributes first: put
+  `#[IsGranted]` above `#[RateLimit]` so denied requests consume no tokens
+  (see symfony-rate-limiter).
 - `#[CurrentUser] Admin|Customer $user` accepts a union of user classes.
 - `#[IsCsrfTokenValid('delete-item', tokenKey: 'token', methods: ['DELETE'])]`;
-  a per-item id is an `Expression` (`request`, `args`):
+  a per-item id is an `Expression` (`request`, `args`, `this`) or a closure:
   `new Expression('"delete-item-" ~ args["post"].getId()')`. `tokenSource:` combines
   `IsCsrfTokenValid::SOURCE_PAYLOAD` (default), `SOURCE_QUERY`, `SOURCE_HEADER`.
 - A failed `#[IsCsrfTokenValid]` throws the `Security\Core`
@@ -76,16 +80,13 @@ public function edit(Post $post): Response
   service implementing `AccessTokenHandlerInterface::getUserBadgeFrom(string
   $accessToken): UserBadge` (reads `Authorization: Bearer` by default) on a
   `stateless: true` firewall, instead of a custom authenticator. Built-in
-  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`;
-  `algorithm`/`key` are deprecated), `oidc_user_info`, `cas`, `oauth2`
-  (introspection).
+  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`),
+  `oidc_user_info`, `cas`, `oauth2` (introspection).
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
-  `hide_user_not_found` is deprecated (`true` = `none`, `false` = `all`).
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
-- `eraseCredentials()` is deprecated: keep it as an empty
-  `#[\Deprecated] public function eraseCredentials(): void {}` (the interface
-  still declares it) and drop secrets in `__serialize()` instead.
+- `UserInterface` has no `eraseCredentials()`: drop secrets in `__serialize()`.
+  The `security.erase_credentials` option is deprecated and does nothing.
 - Keep the password hash out of the session while password changes still log
   out other sessions:
 
@@ -104,11 +105,9 @@ public function __serialize(): array
   `#[Target('recovery_code')] PasswordHasherInterface $hasher`.
 - `login_throttling` on the firewall needs symfony/rate-limiter; see
   symfony-rate-limiter.
-- Custom firewall listeners extend `AbstractListener` or implement
-  `FirewallListenerInterface`; callable listeners are deprecated.
 - CSRF token ids in `framework.csrf_protection.stateless_token_ids` (the recipe
   sets `submit`, `authenticate`, `logout`) are checked against the
   `Origin`/`Referer`/`Sec-Fetch-Site` headers, without the session; behind a
   reverse proxy configure trusted proxies. Other ids use the session.
 
-https://symfony.com/doc/7.4/security.html
+https://symfony.com/doc/8.1/security.html
