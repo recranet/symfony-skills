@@ -33,9 +33,11 @@ try {
   `acquire()` with `usleep()`.
 - `acquireRead()` falls back to an exclusive lock unless the store shares
   locks: only flock, Redis and PostgreSQL advisory do.
-- flock and semaphore are local to one host and not scoped per app: every app
-  on the server shares their lock names, so prefix the resource names or use a
-  remote store.
+- flock and semaphore are local to one host. Written literally in the config
+  they are scoped by `kernel.project_dir`, so two checkouts or release
+  directories of the same app don't see each other's locks; through an env var
+  (`LOCK_DSN=flock`) they are not scoped and every app on the server shares
+  their lock names: write `flock`/`semaphore` literally, or prefix the names.
 
 ## Configuration
 
@@ -52,7 +54,8 @@ framework:
 - A service id (written literally, not through an env var) reuses that
   connection: a DBAL connection or `\PDO` gives the table-based store
   (`lock_keys` table), a Redis client the Redis store.
-- Inject a named factory with `#[Target('invoice')] LockFactory $lockFactory`.
+- Inject a named factory with `#[Target('invoice')] LockFactory $lockFactory`;
+  matching by parameter name alone (`$invoiceLockFactory`) is deprecated.
 - `LockableTrait` for commands: see symfony-console.
 
 ## Messenger deduplication
@@ -63,4 +66,4 @@ message while one with the same key is queued or being handled (3rd argument
 serialize keys for an async transport: flock, semaphore, PostgreSQL advisory
 and ZooKeeper throw `UnserializableKeyException`.
 
-https://symfony.com/doc/7.4/lock.html
+https://symfony.com/doc/8.1/lock.html
