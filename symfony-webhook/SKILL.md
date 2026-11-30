@@ -84,9 +84,11 @@ $bus->dispatch(new SendWebhookMessage(
 
 - `webhook.transport` POSTs JSON with `Webhook-Event`, `Webhook-Id` and
   `Webhook-Signature: <algo>=<hex HMAC of name, id and body concatenated>`,
-  which the generic parser `webhook.request_parser` verifies.
+  which the generic parser `webhook.request_parser` verifies. Both follow
+  `framework.webhook.event_header_name`, `id_header_name`,
+  `signature_header_name` and `signing_algorithm`.
 - A 3xx-5xx answer throws, so Messenger retries.
 - Customer-supplied URLs: give `webhook.transport` a
   `NoPrivateNetworkHttpClient` (override its argument 0) against SSRF.
 
-https://symfony.com/doc/7.4/webhook.html
+https://symfony.com/doc/8.1/webhook.html
