@@ -1,107 +1,28 @@
 ---
 name: symfony-filesystem
-description: Filesystem operations with symfony/filesystem - mkdir, copy, atomic writes with dumpFile, tempnam. Use instead of raw mkdir/rename/copy/unlink/file_put_contents whenever Symfony code touches the filesystem.
+description: File and path operations with symfony/filesystem - Filesystem (mkdir, copy, mirror, remove, rename, atomic dumpFile, readFile, tempnam) and Path (join, canonicalize, makeRelative). Use instead of raw mkdir/rename/copy/unlink/file_put_contents/file_get_contents or DIRECTORY_SEPARATOR concatenation whenever Symfony code touches the filesystem.
 ---
 
 # symfony/filesystem
 
-> Examples target Symfony 7.4, 8.0 and newer — verify the installed version before
-> using newer features.
+- Failures throw `IOException`, never return `false`; `readFile()` is the
+  throwing `file_get_contents()`. `exists([...])` is true only if all exist.
+- `dumpFile()` writes a temp file in the same directory (which must be
+  writable) and renames it; it writes through a symlink to its target and
+  keeps the existing file's permissions. `appendToFile(..., lock: true)` takes
+  `LOCK_EX`.
+- `rename($from, $to)` throws if the target exists unless `overwrite: true`.
+- `copy()` skips when the target is not older than the source (mtime);
+  `overwriteNewerFiles: true` always copies.
+- `mirror($src, $dst, null, ['override' => true, 'delete' => true])`:
+  `override` lifts the same rule, `delete` removes target files missing in the
+  source. Symlinks are recreated as links unless `follow_symlinks => true`,
+  which copies their targets (`copy_on_windows` is its deprecated name).
+- `Path::join('/var/www', '/etc', 'a.ini')` is `/var/www/etc/a.ini`.
+  `Path::canonicalize()` resolves `.`/`..` and `~` without touching the disk.
+- Use `Path::makeRelative()`/`makeAbsolute()`, not
+  `Filesystem::makePathRelative()` (absolute paths only, trailing slash).
+- `Path::isBasePath($base, $path)` for "is inside" checks (`/base` vs
+  `/basefoo`).
 
-## When to use
-
-You need to manipulate files and directories — create, copy, move, delete,
-chmod, symlink. Cross-platform with sensible errors.
-
-## Replaces
-
-- Raw `mkdir`, `rename`, `copy`, `unlink`, `chmod`, `symlink`
-- Recursive-delete helpers
-- Custom path-joining string concatenation
-
-## Install
-
-```
-composer require symfony/filesystem
-```
-
-## Minimal example
-
-```php
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Filesystem\Path;
-
-public function __construct(private Filesystem $fs) {}
-
-$this->fs->mkdir(Path::join($baseDir, 'reports', '2026'));
-$this->fs->dumpFile(Path::join($baseDir, 'reports', '2026', 'q1.csv'), $csv);
-```
-
-`Filesystem` and `Path` are autowired.
-
-## Common patterns
-
-### Atomic write
-
-`dumpFile()` writes to a temp file then renames — readers never see a
-half-written file.
-
-```php
-$this->fs->dumpFile($path, $contents);
-```
-
-### Mirror / sync a directory
-
-```php
-$this->fs->mirror($src, $dst, options: ['override' => true, 'delete' => true]);
-```
-
-### Remove recursively
-
-```php
-$this->fs->remove($pathOrIterable);
-```
-
-Accepts a path, array, or `Finder` iterator.
-
-### Idempotent mkdir
-
-```php
-$this->fs->mkdir($path); // safe if already exists
-```
-
-### Symlinks
-
-```php
-$this->fs->symlink($target, $linkPath, copyOnWindows: true);
-$this->fs->readlink($linkPath, canonicalize: true);
-```
-
-### Path helpers
-
-```php
-Path::join('a', 'b', 'c');                    // 'a/b/c'
-Path::makeRelative('/var/app/log', '/var/app'); // 'log'
-Path::canonicalize('/a/./b/../c');             // '/a/c'
-Path::isAbsolute('/x');                        // true
-```
-
-### Temp file/dir
-
-```php
-$tmp = $this->fs->tempnam(sys_get_temp_dir(), 'export_', '.csv');
-```
-
-## Gotchas
-
-- All methods throw `IOExceptionInterface` on failure — don't check return
-  values, catch the exception or let it bubble.
-- `remove()` on a non-existent path is a no-op (no exception).
-- `dumpFile()` requires the directory to be writable; it creates intermediate
-  directories itself.
-- `Path` is a separate class — don't reinvent path-joining with
-  `DIRECTORY_SEPARATOR` concatenation.
-
-## Docs
-
-https://symfony.com/doc/7.4/components/filesystem.html
+https://symfony.com/doc/8.1/components/filesystem.html
