@@ -17,8 +17,8 @@ framework:
                 caching: true              # CachingHttpClient on the cache.http_client pool
 ```
 
-- Autowire a scoped client with `#[Target('github.client')]`, or by the
-  camelCased full name: `HttpClientInterface $githubClient` (not `$github`).
+- Autowire a scoped client with `#[Target('github.client')]`; matching by
+  parameter name alone is deprecated.
 - A response whose status is never read throws on destruct for 3xx-5xx
   (after redirects): call `getStatusCode()` or read the body, or pass `false`
   to `getContent()`/`toArray()` to handle error statuses yourself.
@@ -27,14 +27,19 @@ framework:
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
   or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a
-  callable service under `when@test`.
+  callable service under `when@test`. `true` mocks with empty `200`
+  responses; a scoped client can set its own value, `false` to stay real.
+- A third-party SDK that needs Guzzle: give it
+  `new GuzzleHttp\Client(['handler' => new GuzzleHttpHandler($httpClient)])`
+  with the injected (scoped) client. Without an argument the handler uses
+  `HttpClient::create()`, bypassing framework config and mocks.
 
 ## Response caching
 
 `caching` (on a scoped client or `default_options`) decorates the client with
 `CachingHttpClient`, an RFC 9111 cache on a tag-aware pool (`cache_pool`,
 default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
-(default `null`, no cap).
+(default `86400`; `null` is deprecated).
 
 - It follows the response's cache headers: only `GET`/`HEAD` without body or
   `Range`, and a response without `max-age`, `s-maxage`, `Expires` or
@@ -46,7 +51,5 @@ default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
   cookies. Use `shared: false` for a client only this app uses.
 - A response is stored only once its body has been read entirely.
 - `extra.no_cache: true` on a request bypasses the cache.
-- Passing an HttpKernel `StoreInterface` to `new CachingHttpClient()` is
-  deprecated; pass a `TagAwareCacheInterface`.
 
-https://symfony.com/doc/7.4/http_client.html
+https://symfony.com/doc/8.1/http_client.html
