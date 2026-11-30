@@ -55,12 +55,14 @@ final class OrderInput
   update DTOs declare properties without defaults or use
   `#[Map(if: new IsNotNull())]`.
 - Without symfony/property-access only public properties are read and written;
-  private properties with getters/setters are skipped silently. The framework's
+  private source properties are skipped silently, and a target property only a
+  setter can write throws `LogicException`. The framework's
   `object_mapper` service gets `property_accessor` when the package is
   installed; then getters, setters and adders/removers are used, and target
   properties it can't write are still skipped silently.
-- Enums aren't converted: `transform: Status::class.'::from'` (a string gets
-  only the value); enum to scalar needs a callable.
+- A `BackedEnum` property and a property of its backing type convert in both
+  directions; a scalar matching no case throws.
+- `#[Serialize(map: OrderOutput::class)]` on a controller maps the result first.
 
 ## if and transform
 
@@ -82,12 +84,16 @@ final class OrderInput
   (`withObjectMapper()` returns a clone holding the mapper) instead of injecting
   `ObjectMapperInterface`; it then gets the mapper running the current `map()`,
   as `MapCollection` does.
+- A transformer shared by several properties implements
+  `MappingAwareTransformCallableInterface`: `__invoke()` takes a fourth
+  `?Map $mapping` whose `source`/`target` are the property names being mapped.
 
 ## Nested objects and collections
 
 - A nested object is mapped only when its class has a class-level
   `#[Map(target:)]` or a target registered through `#[Map(source:)]` (with
-  several, the one matching the target property's type).
+  several, the one matching the target property's type), or when the target
+  property is typed with a concrete class declaring `#[Map(source:)]` for it.
   Otherwise the instance itself is assigned: an entity relation lands in the DTO
   as the entity, or fails with a TypeError.
 - A nested source object whose class maps to the parent's target class (and
@@ -99,9 +105,11 @@ final class OrderInput
   MapCollection())]` maps each item to its class's `#[Map(target:)]`
   (MappingException without one), `new MapCollection(targetClass: Line::class)`
   to that class; both return a plain array with the keys kept.
-- A Doctrine `Collection` property accepts that array only through the property
-  accessor and an `addX()`/`removeX()` pair. The items are new objects on every
+- For a Doctrine `Collection` property, wrap it:
+  `new IterableToArrayCollection(new MapCollection(...))` (Doctrine bridge)
+  returns an `ArrayCollection`; or let the property accessor write the array
+  through an `addX()`/`removeX()` pair. The items are new objects on every
   `map()`, so updating an existing entity replaces all its children; sync
   children by id by hand.
 
-https://symfony.com/doc/8.1/object_mapper.html
+https://symfony.com/doc/8.2/object_mapper.html
