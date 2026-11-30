@@ -25,6 +25,10 @@ Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
   collection wraps (`list<int>` is `array`, not `int`), a parent class or
   interface.
 - `accepts($value)` checks array items too; `isNullable()` is true for `mixed`.
+- `getMismatches($value)` → `TypeMismatch[]` (`path` `[tags][1]`,
+  `expectedType`, `actualType` null = missing); slower: only after
+  `accepts()` fails.
+- `map(fn (Type $t): Type => ...)` rebuilds a type bottom-up.
 
 ## Resolving
 
@@ -35,11 +39,17 @@ Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
 - PHPDoc (`@var`, `@param`, `@return`, shapes, `@template`, `@phpstan-type`)
   needs `phpstan/phpdoc-parser`; without it the native type (`array`) comes
   back silently and strings throw `UnsupportedException`.
-- `framework.type_info.aliases` (`Money: int`) adds global aliases.
+- An override without PHPDoc inherits the parent's if the native types match
+  (else the native type, silently). A member declared only in a generic parent
+  gets the child's `@extends` type for `T` only via PropertyInfo or
+  `resolve($r, $contextFactory->createFromClassName(Child::class, Parent::class))`;
+  else `T` stays a `TemplateType`.
+- `type_info.aliases` (`Money: int`; `framework.type_info` is an alias) adds
+  global aliases.
 
 ## PropertyInfo
 
 `getType($class, $property)` (extractors' `getTypeFromConstructor()`) returns a
 TypeInfo `?Type`; a custom `PropertyTypeExtractorInterface` implements `getType()`.
 
-https://symfony.com/doc/8.1/components/type_info.html
+https://symfony.com/doc/8.2/components/type_info.html
