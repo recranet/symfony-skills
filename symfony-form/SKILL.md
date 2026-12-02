@@ -120,6 +120,8 @@ class UserDto
 - `ChoiceType` `sort_choices` (by translated label, needs intl),
   `choice_help`; `BoundsType` for from/to ranges.
 - Date/time types take `input: 'date_point'`; enum properties guess `EnumType`.
+- Nested options: `$resolver->setOptions('address', function (OptionsResolver $r) {...})`;
+  `setDefault()` takes that closure as the default value itself.
 - `sanitize_html` on text fields: symfony-html-sanitizer.
 
 https://symfony.com/doc/8.2/forms.html

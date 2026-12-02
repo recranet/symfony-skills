@@ -62,7 +62,8 @@ final class AllowedCountry extends Constraint
 ```
 
 - Options are constructor properties; a required option is a constructor
-  argument without default.
+  argument without default. A `Composite` subclass must assign the property its
+  `getCompositeOption()` names before `parent::__construct()` (promote it).
 - The validator extends `ConstraintValidator` and implements `validate()`;
   overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
   call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.

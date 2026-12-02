@@ -92,6 +92,8 @@ An autoconfigured normalizer joins only the default serializer unless tagged
 `#[MapRequestPayload]`/`#[MapQueryString]` and `#[Serialize]`. `framework.serializer`
 is an alias of the `serializer` root key (SerializerBundle).
 
+`framework.profiler.collect_serializer_data` is deprecated: remove it.
+
 ## Controllers
 
 - `#[MapRequestPayload] CreateOrder $dto` / `#[MapQueryString] Filters $f`:

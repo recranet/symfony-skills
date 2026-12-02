@@ -93,6 +93,9 @@ public function edit(Post $post): Response
   whose `keyset` holds the private key (not `discovery`); options `--firewall`
   and `--algorithm` (when several), `--issuer`, `--ttl=<seconds>`,
   `--not-before=<strtotime>`.
+- `new UserBadge($id, identifierNormalizer: static fn (string $id): string =>
+  mb_strtolower($id))` normalizes the identifier lazily, before the user loader
+  and login throttling use it.
 - "Log in with ..." an OpenID Connect provider: the `oidc_login` authenticator
   (`provider_uri`, `client_id`, `client_authentication`, `scope`) with an
   `oidc: ~` user provider.
