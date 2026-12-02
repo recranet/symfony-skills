@@ -78,7 +78,10 @@ public function edit(Post $post): Response
   deprecated: write one role or an `allow_if` expression
   (`"is_granted('ROLE_A') or is_granted('ROLE_B')"`), or use the role hierarchy.
 - `role_hierarchy` keys take `*` placeholders between underscores or at the end
-  (`ROLE_BLOG_*: [ROLE_BLOG_READER]`); inspect with `debug:roles [ROLE_X]`.
+  (`ROLE_BLOG_*: [ROLE_BLOG_READER]`); inspect with `debug:roles [ROLE_X]`
+  (`--format=mermaid` replaces the deprecated `debug:security:role-hierarchy`).
+- With debug off, an invalid `allow_if` expression fails `cache:warmup`;
+  `lint:expressions` checks those and the `#[IsGranted]` ones.
 
 ## Authentication
 
@@ -98,7 +101,9 @@ public function edit(Post $post): Response
   and login throttling use it.
 - "Log in with ..." an OpenID Connect provider: the `oidc_login` authenticator
   (`provider_uri`, `client_id`, `client_authentication`, `scope`) with an
-  `oidc: ~` user provider.
+  `oidc: ~` user provider. `authorization_params: { acr_values: ... }` only
+  requests a level: check the token attribute `oidc_acr` (the ID token's
+  `acr`, `null` when absent) in a voter.
   Logout and oidc_login routes (`_oidc_login_callback_<fw>`,
   `_oidc_login_start_<fw>`) come from `{ resource: security.route_loader, type:
   service }`; `security.route_loader.logout` is deprecated.
@@ -107,6 +112,13 @@ public function edit(Post $post): Response
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
   `user_checker_on_refresh: true` on a stateful firewall runs the checker on
   every request, so an account disabled mid-session is rejected.
+- Only the firewall's `remember_me` key enables remember-me; the `remember_me`
+  option of `form_login`, `json_login`, `login_link`, `access_token` and
+  `oidc_login` is deprecated and does nothing.
+- Login links: `createLoginLink($user, $request, null, [...])` signs extra query
+  parameters (positional only: the autowired handler declares no
+  `$parameters`); after login read them from the `_login_link_parameters`
+  request attribute, which holds only the signed ones.
 - `UserInterface` has no `eraseCredentials()`: drop secrets in `__serialize()`.
   The `security.erase_credentials` option is deprecated and does nothing.
 - Keep the password hash out of the session while password changes still log
