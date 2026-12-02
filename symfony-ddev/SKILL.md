@@ -116,13 +116,9 @@ install with `ddev add-on get <repo>`. Hosts from the web container:
   `.ddev/config.yaml` and `ddev restart`.
 - `ddev rabbitmq apply` creates the vhosts, queues and users from
   `.ddev/rabbitmq/config.yaml`; keep its queues in line with the Messenger
-  transports. Apply it on every start with a host hook:
-
-  ```yaml
-  hooks:
-      post-start:
-          - exec-host: ddev rabbitmq apply
-  ```
+  transports. Apply it on every start with
+  `hooks: { post-start: [ { exec-host: ddev rabbitmq apply } ] }` in
+  `.ddev/config.yaml`.
 
 - A service without an add-on: add `.ddev/docker-compose.<name>.yaml`; ddev
   merges every `docker-compose.*.yaml` in `.ddev/` on `ddev start`.

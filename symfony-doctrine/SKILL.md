@@ -33,40 +33,17 @@ messages.
   columns, not SERIAL/sequences, so on an older schema `make:migration`
   alters the id columns.
 - ORM 3.7+: `QueryBuilder::orderBy()`/`addOrderBy()`, `Expr\OrderBy` and
-  `#[ORM\OrderBy]` take `\SortDirection::Ascending`/`Descending` (strings
+  `#[ORM\OrderBy]` take the global enum `\SortDirection::Ascending`/`Descending` (symfony/polyfill-php86) (strings
   are deprecated; `findBy()` keeps `'ASC'`), and `Paginator` is deprecated:
-
-  ```php
-  use Doctrine\ORM\Tools\Pagination\OffsetPaginator;
-  use Doctrine\ORM\Tools\Pagination\Window;
-
-  $page = (new OffsetPaginator())->paginate($qb, Window::fromPageNumberAndSize($pageNumber, 25));
-  $page->getTotalCount();
-  foreach ($page as $product) {}
-  ```
+  use `(new OffsetPaginator())->paginate($qb, Window::fromPageNumberAndSize($page, 25))`
+  (both in `Doctrine\ORM\Tools\Pagination`); the returned page is iterable and
+  has `getTotalCount()`.
 
 ## Entities
 
-```php
-use Doctrine\ORM\Mapping as ORM;
-use Symfony\Bridge\Doctrine\Types\UuidType;
-use Symfony\Component\Uid\Uuid;
-use function Symfony\Component\Clock\now;
-
-#[ORM\Id]
-#[ORM\Column(type: UuidType::NAME, unique: true)]
-private Uuid $id;
-
-#[ORM\Column]
-private \DateTimeImmutable $createdAt;
-
-public function __construct()
-{
-    $this->id = Uuid::v7();
-    $this->createdAt = now();
-}
-```
-
+- IDs: `#[ORM\Id] #[ORM\Column(type: UuidType::NAME, unique: true)] private Uuid $id;`,
+  assigned `Uuid::v7()` in the constructor (`Symfony\Bridge\Doctrine\Types\UuidType`,
+  `Symfony\Component\Uid\Uuid`).
 - Current time through `now()` (or the `ClockInterface` service), never
   `new \DateTimeImmutable()`, so tests can mock it. Date properties are
   `\DateTimeImmutable`, never `\DateTime`. `DatePoint` columns
@@ -92,6 +69,8 @@ public function __construct()
 
 ## Entity arguments (`#[MapEntity]`)
 
+`MapEntity` is `Symfony\Bridge\Doctrine\Attribute\MapEntity`.
+
 - `{id}` in the route resolves with `find()`. Any other property needs
   explicit mapping: `#[Route('/product/{slug:product}')]` or
   `#[MapEntity(mapping: ['slug' => 'slug'])]`; route wildcards are not
@@ -116,12 +95,14 @@ public function __construct()
 ## Listeners and validation
 
 - Side effects of persisting go in `#[AsDoctrineListener(event:
-  Events::prePersist)]` or `#[AsEntityListener]` services, not lifecycle
+  Events::prePersist)]` or `#[AsEntityListener(event: Events::prePersist, entity: Product::class)]`
+  services (`Doctrine\Bundle\DoctrineBundle\Attribute`), not lifecycle
   callbacks on the entity. None of them run for bulk DQL or DBAL writes
   (see imports.md). With DoctrineBundle 3.4+, `#[AsDoctrineListener]` takes
   `before:`/`after:` (service ids or classes) to order listeners of the same
   event.
-- `#[UniqueEntity('email')]` is a class-level constraint from the bridge;
+- `#[UniqueEntity('email')]` is a class-level constraint
+  (`Symfony\Bridge\Doctrine\Validator\Constraints`);
   `repositoryMethod:` for a custom lookup, required for an array or to-many
   field (otherwise `ConstraintDefinitionException`).
 - `#[EntityExists(Product::class)]` on a property holding an id (DTOs,

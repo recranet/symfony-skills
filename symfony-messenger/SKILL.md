@@ -19,8 +19,8 @@ messages, never setters".
   a message too: `SendEmailMessage` needs its entry (see symfony-mailer).
 - A routing value is a transport name or a list of them; the `senders:`
   nesting is deprecated.
-- `sync://`: small, local, pure-DB side effects that must commit atomically
-  with their trigger.
+- `sync://` (a transport `sync: 'sync://'`, routed to like any other): small,
+  local, pure-DB side effects that must commit atomically with their trigger.
 - Async on `doctrine://`: background work, consumed by `messenger:consume`
   from cron (`--stop-when-empty`) or Supervisor. A failure parked unnoticed in
   the failure transport is divergence: check `messenger:failed:show` when
@@ -38,13 +38,8 @@ messages, never setters".
 - A sync-routed handler runs at the dispatch site, inside the dispatcher's
   EntityManager and transaction. It never flushes (and doesn't inject the EM
   for that): `flush()` writes the whole UnitOfWork, and only the dispatcher
-  knows what else is pending. The dispatch site flushes directly below the
-  dispatch:
-
-  ```php
-  $this->bus->dispatch(new OrderArchived($ids)); // sync handler changes entities
-  $this->em->flush();                            // the dispatcher owns the write
-  ```
+  knows what else is pending. The dispatch site calls `$this->em->flush()`
+  directly below the `dispatch()`.
 
 - An async handler runs in the worker with its own EntityManager context and
   flushes itself (directly or through a service).
@@ -156,7 +151,7 @@ side effects by invoking it directly with a constructed message.
 - Per-message AMQP priority: `new AmqpPriorityStamp(5)` (namespace
   `Symfony\Component\Messenger\Bridge\Amqp\Transport`; the docs'
   `Stamp\PriorityStamp` does not exist). The queue needs
-  `arguments: { x-max-priority: N }`, which RabbitMQ can't add to an existing queue.
+  `options: { queues: { <name>: { arguments: { x-max-priority: N } } } }`, which RabbitMQ can't add to an existing queue.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
 https://symfony.com/doc/8.2/messenger.html

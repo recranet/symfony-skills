@@ -5,33 +5,13 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
 
 # symfony/rate-limiter
 
-```yaml
-framework:
-    rate_limiter:
-        anonymous_api:
-            policy: 'fixed_window'   # sliding_window, token_bucket, compound, no_limit
-            limit: 100
-            interval: '60 minutes'
-        api_burst:
-            policy: 'token_bucket'
-            limit: 60                # bucket size, i.e. the largest burst
-            rate: { interval: '1 second', amount: 1 }
-        contact_form:
-            policy: 'compound'
-            limiters: [two_per_minute, five_per_hour]
-```
-
-```php
-public function __construct(
-    #[Target('anonymous_api')] private RateLimiterFactoryInterface $limiter,
-) {}
-
-$limit = $this->limiter->create($request->getClientIp())->consume();
-if (!$limit->isAccepted()) {
-    // $limit->getRetryAfter(), $limit->getRemainingTokens()
-}
-```
-
+- Limiters live under `framework.rate_limiter.<name>` with `policy`
+  (`fixed_window`, `sliding_window`, `token_bucket`, `compound`, `no_limit`),
+  `limit` and `interval`. `token_bucket` takes `limit` (bucket size, the largest
+  burst) and `rate: { interval: '1 second', amount: 1 }`; `compound` takes
+  `limiters: [other, names]`.
+- `$limiter->create($key)->consume()` returns a `RateLimit`: `isAccepted()`,
+  `getRetryAfter()`, `getRemainingTokens()`.
 - Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`;
   matching by parameter name alone (`$anonymousApiLimiter`) is deprecated.
 - The service id is `limiter.<name>`.
@@ -65,26 +45,22 @@ if (!$limit->isAccepted()) {
   limiters with their own `cache_pool`/`storage_service` are not.
 - Outbound: a scoped HTTP client's (see symfony-http-client), a Messenger
   transport's and a mailer transport's (see symfony-mailer) `rate_limiter:
-  <name>` option.
+  <name>` (on the transport, next to `dsn`, not in its `options`).
 
 ## Controllers
 
-```php
-use Symfony\Component\ExpressionLanguage\Expression;
-use Symfony\Component\HttpKernel\Attribute\RateLimit;
-
-#[RateLimit('global')]
-#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]
-public function resetPassword(): Response
-```
-
+- `#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]`
+  (`Symfony\Component\HttpKernel\Attribute\RateLimit`,
+  `Symfony\Component\ExpressionLanguage\Expression`) on an action limits it.
 - A rejected request gets a `TooManyRequestsHttpException` (429 with
   `Retry-After`). Repeatable, and every attribute must pass; on the class it
   applies to all actions. `methods: ['GET']` also covers `HEAD`.
 - Without `key`, the key is the client IP (an IPv6 client's /64 network) plus
   the path. Otherwise `key` is a literal string, an `Expression` (`request`,
   `args`, `this`) or a static closure receiving `(array $args, Request
-  $request, ?object $controller)` (closures in attributes need PHP 8.5).
+  $request, ?object $controller)` (closures in attributes need PHP 8.5). That
+  key is used as is (no path added) and must evaluate to a string, else a
+  `TypeError`: guard a missing form field.
 - In a string key, `{name}` is replaced by that request attribute, e.g. a route
   parameter: `key: 'user-{id}'`. Expressions can call the security functions:
   `key: new Expression('current_user().getUserIdentifier()')`.
@@ -110,20 +86,16 @@ public function resetPassword(): Response
 
 ## Login throttling
 
-```yaml
-security:
-    firewalls:
-        main:
-            login_throttling:
-                max_attempts: 5        # default 5
-                interval: '15 minutes' # default '1 minute'
-```
-
+- `security.firewalls.<name>.login_throttling` with `max_attempts` (default 5)
+  and `interval` (default `'1 minute'`).
 - Needs symfony/rate-limiter. The default limiter combines two fixed windows:
   `max_attempts` per username and IP, and `5 * max_attempts` per IP.
 - `cache_pool` (default `cache.rate_limiter`), `storage_service` and
   `lock_factory` tune its storage; `limiter` takes a custom
-  `RequestRateLimiterInterface` service instead.
+  `Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface` service
+  instead (`consume(Request $request): RateLimit`, `reset(Request $request): void`;
+  extend `AbstractRequestRateLimiter` there and implement
+  `protected function getLimiters(Request $request): array` of `LimiterInterface`).
 - A rejected login also dispatches `RateLimitExceededEvent` (null key).
 
 https://symfony.com/doc/8.2/rate_limiter.html

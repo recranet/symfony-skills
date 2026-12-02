@@ -5,8 +5,10 @@ description: Cache expensive work with symfony/cache - pools, cache contracts, s
 
 # symfony/cache
 
-- Use `CacheInterface::get($key, $callback)` (compute on miss, with stampede
-  protection) rather than PSR-6 `getItem()`/`save()`.
+- Use `Symfony\Contracts\Cache\CacheInterface::get($key, fn (ItemInterface $item) => ...)`
+  (compute on miss, with stampede protection) rather than PSR-6
+  `getItem()`/`save()`. `ItemInterface` is in the same namespace
+  (`$item->expiresAfter()`, `$item->tag([...])`).
 - Keys must not contain `{}()/\@:`; `"rate:$from"` throws. Use `.` or `_`.
 - A pool whose adapter is e.g. `cache.adapter.redis` and that has no
   `provider` uses `framework.cache.default_redis_provider` (likewise
@@ -45,19 +47,11 @@ existing `\Redis`, `\PDO`, ... instance.
 
 ## Named pools
 
-```yaml
-framework:
-    cache:
-        pools:
-            app.product.cache:
-                adapter: cache.adapter.redis_tag_aware
-                tags: true
-                default_lifetime: 3600
-```
-
+- Declare under `framework.cache.pools.<name>` with `adapter`, `tags`,
+  `default_lifetime`.
 - Autowire with `#[Target('app.product.cache')]`; matching by parameter name
   alone is deprecated.
-- `invalidateTags()` needs `tags: true` and the `TagAwareCacheInterface` type.
+- `invalidateTags()` needs `tags: true` and the `Symfony\Contracts\Cache\TagAwareCacheInterface` type.
   Plain `cache.adapter.redis` + `tags: true` gives the generic
   `TagAwareAdapter`. `cache.adapter.redis_tag_aware`,
   `cache.adapter.valkey_tag_aware`, `cache.adapter.pdo_tag_aware` and
@@ -66,19 +60,17 @@ framework:
 - `early_expiration_message_bus: messenger.default_bus` on a pool serves the
   stale value while a worker recomputes it, only when
   `Symfony\Component\Cache\Messenger\EarlyExpirationMessage` is routed to an
-  async transport and the callback is a service callable (a closure is
+  async transport and the callback is an invokable service or `[$service, 'method']`, the service
+  tagged `container.reversible` so the worker can fetch it (a closure is
   recomputed inline). It is silently ignored on the native `*_tag_aware`
   adapters.
 
 ## Sub-namespaces
 
 `cache.app` and every configured pool also implement `NamespacedPoolInterface`,
-whose only method is `withSubNamespace(): static`; call it on the injected
-pool. There is no "clear namespace": invalidate by changing the namespace.
-
-```php
-$userCache = $this->cache->withSubNamespace(sprintf('v1-user-%d', $user->getId()));
-$userCache->get('dashboard', fn (ItemInterface $item): array => $this->build($user));
-```
+whose only method is `withSubNamespace(): static`; type the injected pool
+`Symfony\Contracts\Cache\NamespacedPoolInterface` (or the concrete pool) to call it (`$this->cache->withSubNamespace('v1-user-'.$id)->get(...)`). There is no
+"clear namespace": invalidate by changing the namespace, e.g. bumping a version
+prefix.
 
 https://symfony.com/doc/8.2/cache.html

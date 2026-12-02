@@ -6,8 +6,6 @@ description: "Build and resolve PHP types with symfony/type-info - Type::list(),
 # symfony/type-info
 
 ```php
-use Symfony\Component\TypeInfo\Type;
-
 Type::list(Type::object(Item::class));  // list<Item>
 Type::dict(Type::int());                // array<string, int>
 Type::array($value, $key);              // value first; also iterable()
@@ -33,7 +31,7 @@ Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
 ## Resolving
 
 - Inject `TypeResolverInterface` (`type_info.resolver`), else
-  `TypeResolver::create()`. `resolve()` takes a `\ReflectionProperty`,
+  `TypeResolver::create()` (both in `Symfony\Component\TypeInfo\TypeResolver`). `resolve()` takes a `\ReflectionProperty`,
   `\ReflectionParameter`, `\ReflectionMethod` (return type) or a string
   (`'array{id: int}'`).
 - PHPDoc (`@var`, `@param`, `@return`, shapes, `@template`, `@phpstan-type`)
@@ -51,5 +49,7 @@ Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
 
 `getType($class, $property)` (extractors' `getTypeFromConstructor()`) returns a
 TypeInfo `?Type`; a custom `PropertyTypeExtractorInterface` implements `getType()`.
+
+Namespaces: `Type` (`Symfony\Component\TypeInfo`), its subclasses `BuiltinType`, `ObjectType`, `GenericType`, `CollectionType`, `NullableType`, `UnionType`, `TemplateType`, ... (`Symfony\Component\TypeInfo\Type`).
 
 https://symfony.com/doc/8.2/components/type_info.html

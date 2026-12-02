@@ -24,22 +24,16 @@ large JSON is `symfony-json-streamer`.
 - `ObjectNormalizer` exposes every public `get*()`, `is*()`, `has*()` and
   `can*()` method: a `canEdit()` on an entity is serialized as `edit`. Use
   groups or `#[Ignore]` on the method.
-- A context `FORMAT_KEY` is strict on input; the RFC 3339 default falls back
+- A `DateTimeNormalizer::FORMAT_KEY` context is strict on input; the RFC 3339 default falls back
   to the loose `new \DateTimeImmutable($input)`, which is deprecated (pass
   `FORMAT_KEY => null` to keep it).
-  `FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
-- Vendor classes get attributes from an extension class in a directory loaded
-  as services; it may only declare members that exist on the target, or the
-  container fails to compile:
-
-```php
-#[ExtendsSerializationFor(VendorProduct::class)]
-abstract class VendorProductSerialization
-{
-    #[Groups(['api'])]
-    public string $name;
-}
-```
+  `DateTimeNormalizer::FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
+- Vendor classes get attributes from an abstract extension class marked
+  `#[ExtendsSerializationFor(VendorProduct::class)]`
+  (`Symfony\Component\Serializer\Attribute`) that redeclares the
+  properties with their attributes (`#[Groups(['api'])] public string $name;`).
+  It must be in a directory loaded as services and may only declare members
+  that exist on the target, or the container fails to compile.
 
 ## Denormalizing
 
@@ -59,7 +53,7 @@ abstract class VendorProductSerialization
 - `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
   `PartialDenormalizationException` with all type errors
   (`getNotNormalizableValueErrors()`, not the deprecated `getErrors()`). With
-  `ALLOW_EXTRA_ATTRIBUTES => false`, `COLLECT_EXTRA_ATTRIBUTES_ERRORS => true`
+  `ALLOW_EXTRA_ATTRIBUTES => false`, `DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true`
   adds every unknown key by full path (`getExtraAttributesError()`).
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws unless the call context has
@@ -76,16 +70,9 @@ abstract class VendorProductSerialization
 
 ## Named serializers
 
-```yaml
-framework:
-    serializer:
-        named_serializers:
-            partner_api:
-                name_converter: 'serializer.name_converter.camel_case_to_snake_case'
-                default_context: { allow_extra_attributes: false }
-```
-
-Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
+`framework.serializer.named_serializers.partner_api` takes `name_converter`
+(e.g. `'serializer.name_converter.camel_case_to_snake_case'`) and
+`default_context` (e.g. `{ allow_extra_attributes: false }`). Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
 `framework.request.serializer`/`framework.response.serializer` pick the one for
@@ -111,14 +98,10 @@ violation paths ignore the named serializer's name converter.
   or its default (`mapWhenEmpty: true` denormalizes `[]`); otherwise it is
   mapped as usual.
 
-`#[Serialize]` on an action or class serializes a non-`Response` result in the
-request format (route `format:`/`_format`, default `json`; unsupported: 415).
-`map: OrderOutput::class` first maps it with `symfony-object-mapper`;
-`stream: true` writes it with `symfony-json-streamer`:
-
-```php
-#[Serialize(code: 201, context: ['groups' => ['order:read']])]
-public function create(#[MapRequestPayload] CreateOrder $dto): Order
-```
+`#[Serialize]` (`Symfony\Component\HttpKernel\Attribute\Serialize`) on an action or class serializes a non-`Response` result in the
+request format (route `format:`/`_format`, default `json`; unsupported: 415),
+e.g. `#[Serialize(code: 201, context: ['groups' => ['order:read']])]` on an
+action returning an `Order`. `map: OrderOutput::class` first maps it with
+`symfony-object-mapper`; `stream: true` writes it with `symfony-json-streamer`.
 
 https://symfony.com/doc/8.2/serializer.html

@@ -15,7 +15,8 @@ description: "Validate data with symfony/validator - constraint attributes, cust
 - Lesser-known built-ins: `WordCount`, `Week`, `Charset`, `MacAddress`,
   `Yaml`, `Twig` (Twig bridge),
   `Unique(fields: [...])` (array keys or object properties/getters; getters
-  need symfony/property-access), `When` (expression or closure, with `otherwise:`),
+  need symfony/property-access), `When` (expression or closure `fn (object $object): bool` on the validated
+  object, with `otherwise:`),
   `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
   (`schemaPath:` for an XSD), `Audio` (like `Video`), `Cron` (needs
   dragonmantank/cron-expression; `mode:` `Cron::MODE_ALIASES` (default)
@@ -47,46 +48,27 @@ description: "Validate data with symfony/validator - constraint attributes, cust
 
 ## Custom constraint
 
-```php
-use Symfony\Component\Validator\Constraint;
-
-#[\Attribute(\Attribute::TARGET_PROPERTY)]
-final class AllowedCountry extends Constraint
-{
-    public function __construct(
-        public array $countries,
-        public string $message = 'Country "{{ value }}" is not allowed.',
-        ?array $groups = null,
-        mixed $payload = null,
-    ) {
-        parent::__construct(null, $groups, $payload);
-    }
-}
-```
-
+- Promote the options in the constructor (`public array $countries`,
+  `public string $message = '...'`), take `?array $groups = null, mixed $payload = null`
+  last and call `parent::__construct(null, $groups, $payload)`.
 - Options are constructor properties; a required option is a constructor
   argument without default. A `Composite` subclass must assign the property its
   `getCompositeOption()` names before `parent::__construct()` (promote it).
-- The validator extends `ConstraintValidator` and implements `validate()`;
+- The validator, `<Constraint>Validator` (found by that name), extends
+  `ConstraintValidator` and implements `validate()` (not `validateInContext()`);
   overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
   call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.
   A class implementing `ConstraintValidatorInterface` directly implements
-  `validateInContext($value, $constraint, $context)`.
+  `validateInContext(mixed $value, Constraint $constraint, ExecutionContextInterface $context): void`
+  (declared with `@method`). The interface still declares the deprecated
+  `initialize()` and `validate()`, so a direct implementation defines them too.
 
 ## Constraints for a class you can't edit
 
-```php
-use Symfony\Component\Validator\Attribute\ExtendsValidationFor;
-
-#[ExtendsValidationFor(Product::class)]
-abstract class ProductValidation
-{
-    #[Assert\Length(min: 10, groups: ['app'])]
-    public string $name = '';
-}
-```
-
-The constraints are added to `Product` as if declared there. Every property and
+An abstract class marked `#[ExtendsValidationFor(Product::class)]`
+(`Symfony\Component\Validator\Attribute`) redeclares the properties with their
+constraints (`#[Assert\Length(min: 10)] public string $name = '';`). The
+constraints are added to `Product` as if declared there. Every property and
 method must be declared on the target itself, not inherited (`MappingException`
 otherwise). The class is found by service autoconfiguration, so it must be in a
 path the service loader scans and does not exclude.

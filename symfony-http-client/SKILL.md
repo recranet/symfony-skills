@@ -5,18 +5,11 @@ description: Outbound HTTP with symfony/http-client - scoped clients, retries, t
 
 # symfony/http-client
 
-```yaml
-framework:
-    http_client:
-        scoped_clients:
-            github.client:
-                base_uri: 'https://api.github.com/'
-                auth_bearer: '%env(GITHUB_TOKEN)%'
-                retry_failed: { max_retries: 3 }
-                rate_limiter: github_api   # a framework.rate_limiter limiter; requires symfony/rate-limiter
-                caching: true              # CachingHttpClient on the cache.http_client pool
-```
-
+- Scoped clients (`framework.http_client.scoped_clients.<name>`) take, besides
+  `base_uri` and `auth_bearer`: `retry_failed: { max_retries: 3 }`,
+  `rate_limiter: <name of a framework.rate_limiter limiter>` (requires
+  symfony/rate-limiter) and `caching: true` (a `CachingHttpClient` on the
+  `cache.http_client` pool).
 - `framework.http_client` is an alias of the `http_client` root key
   (HttpClientBundle, shipped by symfony/http-client).
 - Autowire a scoped client with `#[Target('github.client')]`; matching by
@@ -46,9 +39,10 @@ framework:
   `timeout` and total `max_duration`. On `NativeHttpClient` it is best-effort
   and also lowers the read timeout to that value.
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
-  or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
+  (`Symfony\Component\HttpClient\Response`) or `new HarFileResponseFactory($harPath)`
+  (`Symfony\Component\HttpClient\Test`)) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a
-  callable service under `when@test`. `true` mocks with empty `200`
+  callable service under `when@test`: `__invoke(string $method, string $url, array $options): ResponseInterface`. `true` mocks with empty `200`
   responses; a scoped client can set its own value, `false` to stay real.
 - A third-party SDK that needs Guzzle: give it
   `new GuzzleHttp\Client(['handler' => new GuzzleHttpHandler($httpClient)])`
@@ -77,8 +71,8 @@ from it fails without reaching the network.
 ## Response caching
 
 `caching` (on a scoped client or `default_options`) decorates the client with
-`CachingHttpClient`, an RFC 9111 cache on a tag-aware pool (`cache_pool`,
-default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
+`CachingHttpClient`, an RFC 9111 cache on a tag-aware pool. As a map, `caching: { cache_pool: ...,
+shared: ..., max_ttl: ... }`: `cache_pool` (default `cache.http_client`), `shared` (default `true`), `max_ttl`
 (default `86400`; `null` is deprecated).
 
 - It follows the response's cache headers: only `GET`/`HEAD` without body and
@@ -108,5 +102,7 @@ $response = $this->catalogClient->request('GET', 'products/new', [
 `$policy->tagFromBody(fn (string $body): array => [...])` derives tags from
 the body (needs the default `buffer: true`); on revalidation the
 `cache_policy` callable runs again (not `tagFromBody`) and can only add tags.
+
+Namespaces: `GuzzleHttpHandler` (`Symfony\Component\HttpClient`), `HarFileResponseFactory` (`Symfony\Component\HttpClient\Test`).
 
 https://symfony.com/doc/8.2/http_client.html

@@ -28,41 +28,26 @@ description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait,
 
 ## Doctrine
 
-`date_point` (datetime), `day_point` (date) and `time_point` (time) store a
-`DatePoint` property. A bare `#[ORM\Column]` on a `DatePoint` property maps to
-`date_point`; the other two need the explicit type.
-
-```php
-#[ORM\Column]
-private DatePoint $createdAt;
-
-#[ORM\Column(type: 'day_point')]
-private DatePoint $birthday;
-```
+Entity date properties are `\DateTimeImmutable` on a plain `#[ORM\Column]`
+(symfony-doctrine). Type one `DatePoint` only when it must come back as a
+`DatePoint` (comparison constraints follow the mocked clock either way).
+`date_point` (datetime), `day_point` (date) and `time_point` (time) store such
+a property. A bare `#[ORM\Column]` on a `DatePoint` property maps to
+`date_point`; the other two need the explicit type
+(`#[ORM\Column(type: 'day_point')]`).
 
 ## Tests
 
-```php
-use Symfony\Component\Clock\Test\ClockSensitiveTrait;
-
-final class SubscriptionTest extends KernelTestCase
-{
-    use ClockSensitiveTrait;
-
-    public function testExpiry(): void
-    {
-        $clock = self::mockTime('2026-01-01 00:00:00');
-        // ...
-        $clock->sleep(86_400 * 31);
-        $this->assertTrue($subscription->isExpired());
-    }
-}
-```
-
+- `use Symfony\Component\Clock\Test\ClockSensitiveTrait;` in the test class,
+  then `$clock = self::mockTime('2026-01-01 00:00:00');` and
+  `$clock->sleep(86_400 * 31);` to move it.
 - `mockTime()` replaces the global clock with a `MockClock` (also in a plain
-  `TestCase`) and the trait restores it after each test. Without an argument
-  it freezes the current time. Messenger's `DelayStamp::delayFor()`/
-  `delayUntil()` and `RedeliveryStamp` follow it too.
+  `TestCase`) and the trait restores it after each test. Call it before or
+  after `bootKernel()`: the `clock` service delegates to the global clock
+  either way. Without an argument it freezes the current time. Messenger's
+  `DelayStamp::delayFor(\DateInterval)`/`delayUntil()` and `RedeliveryStamp`
+  (`Symfony\Component\Messenger\Stamp`) follow it too; `getDelay()` is in
+  milliseconds.
 - `MockClock::sleep()` only moves the clock; `MockClock::modify('+1 month')`
   also works.
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
@@ -70,5 +55,7 @@ final class SubscriptionTest extends KernelTestCase
 - Code that calls `time()`, `date()` or `strtotime()` itself needs the PHPUnit
   bridge's `ClockMock` (`#[Group('time-sensitive')]`), which follows the
   `MockClock` set by `mockTime()`.
+
+Namespaces: `DatePoint`, `ClockAwareTrait`, `MockClock` (`Symfony\Component\Clock`).
 
 https://symfony.com/doc/8.2/components/clock.html

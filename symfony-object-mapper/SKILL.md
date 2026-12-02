@@ -6,27 +6,12 @@ description: "Map objects to objects with symfony/object-mapper - ObjectMapperIn
 # symfony/object-mapper
 
 `composer require symfony/object-mapper symfony/property-access`; inject
-`ObjectMapperInterface`.
-
-```php
-#[Map(target: Order::class)]
-final class OrderInput
-{
-    #[Map(target: 'email')]
-    public string $customerEmail;
-
-    #[Map(transform: [self::class, 'toCents'])]
-    public string $total;
-
-    #[Map(transform: new MapCollection())]
-    public array $lines = [];
-
-    public static function toCents(string $value, object $source, ?object $target): int
-    {
-        return (int) round((float) $value * 100);
-    }
-}
-```
+`Symfony\Component\ObjectMapper\ObjectMapperInterface`. `Map` is in `Symfony\Component\ObjectMapper\Attribute`,
+`MapCollection` in `Symfony\Component\ObjectMapper\Transform`. On the source
+class, `#[Map(target: Order::class)]` names the target class; on a source
+property, `#[Map(target: 'email')]` renames it and
+`#[Map(transform: [self::class, 'toCents'])]` converts it (both arguments may
+be combined).
 
 ## How map() works
 
@@ -40,7 +25,8 @@ final class OrderInput
   (class or property level), otherwise the target. On the target,
   `#[Map(source: 'product_name')]` names the source property (default: the same
   name), with `#[Map(source: Payload::class)]` on the class; these apply only
-  when the source class has no `#[Map]` of its own.
+  when the source class has no `#[Map]` of its own, unless the pair is
+  registered (next bullet).
 - In the framework, a class-level `#[Map]` on an autoconfigured class (under a
   service resource path, not an excluded one) registers the pair: with
   `#[Map(source: X::class)]` the class's property mappings also apply when X
@@ -67,11 +53,12 @@ final class OrderInput
 ## if and transform
 
 - A callable string (`'strlen'`, `'Foo::bar'`) receives only the value; other
-  callables and services receive `($value, $source, $target)`. In class-level
+  callables and services receive `($value, object $source, ?object $target)`. In class-level
   conditions the mapped object is `$source` at the top level, but `$value` (with
   the parent as `$source`) when it is nested. `transform:` takes a list to chain
   several.
 - Services implement `ConditionCallableInterface` or `TransformCallableInterface`
+  (`__invoke(mixed $value, object $source, ?object $target)`, returning `bool` or the value)
   (autoconfigured into the mapper's locators) and are referenced by service id:
   `#[Map(transform: FullNameTransformer::class)]`. A string that is neither a
   callable nor such a service, or an object (closures included) that doesn't
@@ -81,7 +68,8 @@ final class OrderInput
   take an array of classes. `new ClassRule(sources: [...], targets: [...])`
   requires both to match, `new ClassRuleList([...])` any of its rules.
 - A transformer that maps nested values implements `ObjectMapperAwareInterface`
-  (`withObjectMapper()` returns a clone holding the mapper) instead of injecting
+  (`withObjectMapper(ObjectMapperInterface $objectMapper): static` returns a
+  clone holding the mapper) instead of injecting
   `ObjectMapperInterface`; it then gets the mapper running the current `map()`,
   as `MapCollection` does.
 - A transformer shared by several properties implements
@@ -111,5 +99,7 @@ final class OrderInput
   through an `addX()`/`removeX()` pair. The items are new objects on every
   `map()`, so updating an existing entity replaces all its children; sync
   children by id by hand.
+
+Namespaces: `TargetClass` (`Symfony\Component\ObjectMapper\Condition`), `ConditionCallableInterface`, `TransformCallableInterface`, `ObjectMapperAwareInterface` (`Symfony\Component\ObjectMapper`), `IsNotNull`, `SourceClass`, `ClassRule`, `ClassRuleList` (`Symfony\Component\ObjectMapper\Condition`).
 
 https://symfony.com/doc/8.2/object_mapper.html

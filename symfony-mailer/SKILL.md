@@ -16,9 +16,10 @@ description: Send email with symfony/mailer - Email and TemplatedEmail, transpor
   worker's retries and failure transport, not in the caller.
 - A queued `TemplatedEmail` is serialized with its `context`: pass scalars or
   DTOs, not Doctrine entities, or render it first with
-  `BodyRendererInterface::render($email)`.
+  `BodyRendererInterface::render($email)` (`Symfony\Component\Mime`, autowirable).
 - A default `From` goes in `framework.mailer.headers.From`.
-  `envelope.sender` only sets the SMTP envelope sender (bounce address).
+  `envelope.sender` only sets the SMTP envelope sender (bounce address), but
+  the Notifier email channel takes its From from it (symfony-notifier).
 - `envelope.recipients` redirects every email (e.g. under `when@staging`);
   `envelope.allowed_recipients` (regexes) still get their original copy too.
 - `dkim_signer` (`key: 'file://%kernel.project_dir%/...'`, `domain`,

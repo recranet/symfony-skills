@@ -30,7 +30,9 @@ description: Run external processes with symfony/process - Process, PhpSubproces
 - Dispatch `new RunProcessMessage([...])` (or `RunProcessMessage::fromShellCommandline()`)
   to run a process in a Messenger worker: the handler `mustRun()`s it and
   returns a `RunProcessContext`; on failure it throws
-  `RunProcessFailedException` (`->context`). Route it to a transport with
+  `RunProcessFailedException` (`->context`). The message and context are in
+  `Symfony\Component\Process\Messenger`, the exception in
+  `Symfony\Component\Process\Exception`. Route it to a transport with
   `sign: true` (see symfony-messenger).
 
 https://symfony.com/doc/8.2/components/process.html

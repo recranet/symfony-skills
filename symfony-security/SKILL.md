@@ -7,29 +7,11 @@ description: "Symfony security - firewalls, authenticators, access tokens, OpenI
 
 ## Voters
 
-```php
-final class PostVoter extends Voter
-{
-    protected function supports(string $attribute, mixed $subject): bool
-    {
-        return 'POST_EDIT' === $attribute && $subject instanceof Post;
-    }
-
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
-        if ($token->getUser() === $subject->getAuthor()) {
-            return true;
-        }
-        $vote?->addReason('Only the author can edit this post.');
-
-        return false;
-    }
-}
-```
-
-- `voteOnAttribute()` and `VoterInterface::vote()` take `?Vote $vote = null`;
-  an override without it is a fatal error. Reasons end up in logs, on the
-  exception page and in `AccessDecision::getMessage()`;
+- `voteOnAttribute()` and `VoterInterface::vote()` take `?Vote $vote = null` as the last parameter
+  (`Symfony\Component\Security\Core\Authorization\Voter\Vote`); an override
+  without it is a fatal error. Explain a denial with
+  `$vote?->addReason('Only the author can edit this post.')`. Reasons end up in
+  logs, on the exception page and in `AccessDecision::getMessage()`;
   `$vote->extraData[...]` carries any data.
 - `Security::getAccessDecision($attribute, $subject)` and
   `getAccessDecisionForUser($user, ...)` return an `AccessDecision`
@@ -42,16 +24,14 @@ final class PostVoter extends Voter
 
 ## Controllers
 
-```php
-#[IsGranted('ROLE_ADMIN', methods: ['POST', 'DELETE'])]
-#[IsGranted('POST_EDIT', subject: 'post')]
-public function edit(Post $post): Response
-```
-
-- Repeatable; on the class it applies to every action. `methods:` limits the
+- `#[IsGranted('POST_EDIT', subject: 'post')]`
+  (`Symfony\Component\Security\Http\Attribute\IsGranted`) passes the `$post` argument as
+  subject. Repeatable; on the class it applies to every action. `methods:` limits the
   check to those HTTP methods (`GET` includes `HEAD`).
 - `#[IsGranted]` is not final: extend it to preset a check
-  (`class IsAdmin extends IsGranted`, calling `parent::__construct('ROLE_ADMIN')`).
+  (`class IsAdmin extends IsGranted`, calling `parent::__construct('ROLE_ADMIN')`);
+  the subclass repeats `#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]`,
+  which PHP does not inherit.
 - Closures (PHP 8.5): `#[IsGranted(static fn (IsGrantedContext $context, mixed
   $subject): bool => $context->user === $subject->getAuthor(), subject: 'post')]`.
   `IsGrantedContext` has `token`, `user`, `isGranted()`, `isAuthenticated*()`,
@@ -65,7 +45,8 @@ public function edit(Post $post): Response
   voter gets the DTO.
 - `#[CurrentUser] Admin|Customer $user` accepts a union of user classes.
 - `#[IsCsrfTokenValid('delete-item', tokenKey: 'token', methods: ['DELETE'])]`;
-  a per-item id is an `Expression` (`request`, `args`, `this`) or a closure:
+  a per-item id is an `Expression` (`request`, `args`, `this`) or a closure
+  `static fn (array $args, Request $request, ?object $controller): string`:
   `new Expression('"delete-item-" ~ args["post"].getId()')`. `tokenSource:` combines
   `IsCsrfTokenValid::SOURCE_PAYLOAD` (default), `SOURCE_QUERY`, `SOURCE_HEADER`.
 - A failed `#[IsCsrfTokenValid]` throws the `Security\Http`
@@ -86,10 +67,11 @@ public function edit(Post $post): Response
 ## Authentication
 
 - API tokens: use the `access_token` authenticator with a `token_handler`
-  service implementing `AccessTokenHandlerInterface::getUserBadgeFrom(string
+  service implementing `Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface::getUserBadgeFrom(string
   $accessToken): UserBadge` (reads `Authorization: Bearer` by default) on a
   `stateless: true` firewall, instead of a custom authenticator. Built-in
-  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`; set
+  handlers, under `firewalls.<name>.access_token.token_handler`: `oidc` (`audience`, `issuers: [...]`, `claim`, `algorithms: [...]`, and
+  `keyset` (a JSON-encoded JWK Set) or `discovery: { base_uri: [...], cache: { id: <pool> } }`; set
   `enforce_at_jwt_type: true`, leaving it unset is deprecated),
   `oidc_user_info`, `cas`, `oauth2` (introspection).
 - `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
@@ -107,7 +89,7 @@ public function edit(Post $post): Response
   Logout and oidc_login routes (`_oidc_login_callback_<fw>`,
   `_oidc_login_start_<fw>`) come from `{ resource: security.route_loader, type:
   service }`; `security.route_loader.logout` is deprecated.
-- `expose_security_errors`: `none` (default, hides unknown users and account
+- `security.expose_security_errors` (top level): `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
   `user_checker_on_refresh: true` on a stateful firewall runs the checker on
@@ -169,5 +151,7 @@ public function __serialize(): array
   re-authentication; `$token->getAuthenticationProofs()` maps
   `AuthenticationMethod::*` to timestamps; custom interactive authenticators
   record methods with `AuthenticationMethodBadge` (otherwise `UNSPECIFIED`).
+
+Namespaces: `IsGrantedContext`, `IsCsrfTokenValid` (`Symfony\Component\Security\Http\Attribute`), `AccessDecision` (`Symfony\Component\Security\Core\Authorization`).
 
 https://symfony.com/doc/8.2/security.html

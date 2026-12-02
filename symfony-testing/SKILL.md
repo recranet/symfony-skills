@@ -89,13 +89,9 @@ the messages queued by all requests of the test.
 ## PHPUnit
 
 `#[Group('time-sensitive')]`/`#[TimeSensitive]` and
-`#[Group('dns-sensitive')]`/`#[DnsSensitive]` (`ClockMock`, `DnsMock`) work on PHPUnit 10+ only with the bridge's extension registered:
-
-```xml
-<extensions>
-    <bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension"/>
-</extensions>
-```
+`#[Group('dns-sensitive')]`/`#[DnsSensitive]` (`ClockMock`, `DnsMock`; the attributes
+are in `Symfony\Bridge\PhpUnit\Attribute`) work on PHPUnit 10+ only with the bridge's extension registered in
+`phpunit.dist.xml`: `<extensions><bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension"/></extensions>`.
 
 `KernelTestCase` reads `KERNEL_CLASS`, `APP_ENV` and `APP_DEBUG` from `$_SERVER`
 before `$_ENV`: set them with `<server>` tags in the PHPUnit config, not
