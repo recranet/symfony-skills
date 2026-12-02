@@ -15,6 +15,11 @@ messages.
 
 - Symfony 8 runs with DoctrineBundle 3: PHP 8.4, ORM 3.4+, DBAL 4.3+.
 - Mapping is attributes (or XML); annotation and YAML mapping are gone.
+- ORM 3.6+ and DoctrineBundle 3.4+: an entity manager with neither `mappings`
+  nor `auto_mapping` (the recipe sets both: remove them) maps every
+  `#[Entity]`/`#[MappedSuperclass]` in the `App\` resource scan, so don't
+  exclude `src/Entity/`; `auto_discover_entities: true` does the same alongside
+  explicit `mappings`.
 - `flush()` and `clear()` take no arguments and act on the whole
   UnitOfWork; `merge()` throws; `Query::iterate()` is `toIterable()`; entity
   aliases (`'App:Product'`) are gone.
