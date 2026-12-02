@@ -39,6 +39,10 @@ framework:
 A DSN-deduced pool with `tags: true` gets the generic `TagAwareAdapter`; set
 the `*_tag_aware` adapter explicitly for native tags.
 
+Outside a pool, `AbstractAdapter::createAdapter($connection, $namespace)` builds
+the adapter for a connection: `AbstractAdapter::createConnection($dsn)` or an
+existing `\Redis`, `\PDO`, ... instance.
+
 ## Named pools
 
 ```yaml
