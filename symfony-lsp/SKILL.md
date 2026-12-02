@@ -102,7 +102,8 @@ symfony lsp:check --list-codes
   read them anyway.
 - Options take `=`: `--environment prod` fails. Quote glob patterns.
 - Each environment and kernel is checked separately (`--environment=`,
-  `--kernel=`); a name in a file another environment loads is skipped.
+  `--kernel=`); a name in a file another environment loads is skipped, but
+  config keys and values are checked in every environment.
 - It never edits files; no progress output, no watch mode; the report goes
   to stdout.
 - It executes the application and writes `var/symfony-lsp/` and the Symfony
@@ -117,8 +118,11 @@ symfony lsp:check --list-codes
   PHP runs only in a container (a non-interactive command without TTY, such
   as `["docker", "compose", "exec", "-T", "php", "php"]`). Command-line
   options override it.
-- CI: `--generate-baseline`, then `--baseline=.symfony-lsp-baseline.json`;
-  `--fail-on=<codes>` limits what blocks.
+- CI: `--generate-baseline` writes `.symfony-lsp-baseline.json` (never
+  overwrites; `--refresh-baseline` replaces it), then
+  `--baseline=.symfony-lsp-baseline.json`; `--strict-baseline` also fails on
+  stale entries. `--fail-on=<codes>` sets exactly which codes block, warnings
+  included.
 
 ## Where it doesn't help
 
