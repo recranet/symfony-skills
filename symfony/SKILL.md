@@ -83,6 +83,8 @@ third-party library only when none fits, and say so.
   parameter.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`;
   multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and `->files`.
+  `getInt()`/`getBoolean()` throw on a value that doesn't convert (`?page=abc`):
+  400 on `query`, `request` and `cookies`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - An `int`, `float` or `bool` route argument whose value doesn't convert
   (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
