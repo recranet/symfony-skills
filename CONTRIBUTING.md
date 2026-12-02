@@ -45,12 +45,24 @@ version's changes. When a version stops being maintained, stop merging into its 
 
 ## Source of truth
 
-The Symfony docs at `https://symfony.com/doc/<version>/` are the single source of truth.
-Every fact in a skill is condensed from them, or from the symfony/symfony source for that
-branch, and checked there, never copied from older text in this repo. When the docs and
-the source disagree, the source of that branch wins. The repo does not restate the docs
-in reference files. A `references/` file is only for house conventions the docs don't
-cover, such as `symfony-doctrine/references/imports.md`.
+symfony.com is the single source of truth: the docs at `https://symfony.com/doc/<version>/`
+and the blog at https://symfony.com/blog/. Every fact in a skill is condensed from them, or
+from the symfony/symfony source for that branch, and checked there, never copied from older
+text in this repo. When they and the source disagree, the source of that branch wins.
+
+The docs lag behind the blog. Features, options and arguments that only the "New in Symfony
+X.Y" posts and other blog posts describe belong in the skills too, once verified in the
+source: they are exactly what Claude can't find in the docs. Write them as short bullets that
+say what is possible, not how the blog explains it.
+
+The `CHANGELOG.md` of each component and the `UPGRADE-X.Y.md` files in symfony/symfony list
+every change, including ones neither the docs nor the blog mention. Go through them for each
+branch: every deprecation appears with its replacement, everything removed is deleted from
+the first branch whose version no longer has it, and non-minor changes Claude wouldn't know
+get a bullet.
+
+The repo does not restate symfony.com in reference files. A `references/` file is only for
+house conventions it doesn't cover, such as `symfony-doctrine/references/imports.md`.
 
 ## What a skill contains
 
@@ -93,10 +105,11 @@ comments explain only important decisions.
 
 Improve one skill at a time with two agents: a writer and a reviewer.
 
-1. The **writer** reads the skill and the docs for each version, rewrites the skill on
-   `7.4`, and derives `8.1` and `8.2` from it as described under Branches.
+1. The **writer** reads the skill, the docs and the blog posts for each version, rewrites
+   the skill on `7.4`, and derives `8.1` and `8.2` from it as described under Branches.
 2. The **reviewer** checks the result without editing files: correctness per version,
-   minimality, missing non-obvious content, contradictions, and the description.
+   minimality (every line must be something Claude would get wrong or not know without the
+   skill), missing non-obvious content, contradictions, and the description.
 3. The writer applies the findings. Then the change is committed on `7.4` and merged up,
    with a separate alteration commit on each higher branch.
 4. Start a new writer and a new reviewer for the next skill, so no context carries over.
