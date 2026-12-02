@@ -63,6 +63,9 @@ third-party library only when none fits, and say so.
 - ExpressionLanguage for user-defined rules instead of `eval()`; Mime's
   `MimeTypesInterface::guessMimeType()` instead of `finfo`; Intl's `Countries`,
   `Currencies`, `Languages`, `Timezones` instead of hard-coded lists.
+- Give an `ExpressionLanguage` you create a
+  `new ConstantFunctionProvider(['App\Enum\*::*'])` listing what
+  `constant()`/`enum()` may read; the built-in ones are deprecated.
 - AssetMapper: importmap and `asset-map:compile` instead of Webpack Encore or a
   Node build; `import data from './data.json'` gives a Promise of the parsed JSON
   (`frontend/asset_mapper.html`). In debug mode a missing import throws
@@ -89,6 +92,12 @@ third-party library only when none fits, and say so.
   route config (FrameworkBundle's `TemplateController`/`RedirectController` are
   deprecated).
 - A controller returning `void` answers 204.
+- Route loader services carry Routing's `#[AsRouteLoader]`, routing condition
+  services Routing's `#[AsRoutingConditionService]` (FrameworkBundle's
+  `RouteLoaderInterface` and attribute are deprecated); subclasses don't
+  inherit them.
+- Error responses holding a problem document (`type`, `title`, `status`) are
+  `application/problem+json`, format `problem`, not `json`.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`;
   multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and `->files`.
   `getInt()`/`getBoolean()` throw on a value that doesn't convert (`?page=abc`):
@@ -166,8 +175,18 @@ third-party library only when none fits, and say so.
 - `'signup.terms'|trans_html({terms: {tag: 'a', attr: {href: '/terms'}}})`
   renders the `<terms>…</terms>` part of the message as a link and escapes the
   rest.
+- `render_hinclude()` is deprecated: use `render_esi()`, `render()` or Turbo
+  frames.
 
 ## Debugging
 
 - `bin/console --profile -v <command>` profiles a command run (dev environment;
   the link opens it in the web profiler).
+- `var/log/dev.log` gets each main request's profiler URL (`See profiler at
+  …`, `profiler` channel, debug), toolbar or not.
+- Exceptions with a status below 500 are logged at `warning`, so a
+  `fingers_crossed` handler with `action_level: error` ignores them; set the
+  class's `log_level` under `framework.exceptions` or put `#[WithLogLevel]` on
+  the exception to log it higher.
+- Editor links come from the `SYMFONY_IDE` env var (`framework.ide` is
+  deprecated).
