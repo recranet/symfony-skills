@@ -21,12 +21,7 @@ symfony-notifier, the test database schema in symfony-doctrine.
   them in the `configure_container` closure instead, which the client applies
   after every boot (it takes the DI `ContainerInterface`; not with
   `insulate()`):
-
-  ```php
-  $gateway = new FakePaymentGateway();
-  $client = static::createClient(['configure_container' =>
-      static fn (ContainerInterface $c) => $c->set(PaymentGateway::class, $gateway)]);
-  ```
+  `static::createClient(['configure_container' => static fn (ContainerInterface $c) => $c->set(PaymentGateway::class, $gateway)])`.
 - A non-shared service is replaced with a closure acting as its factory, not
   an instance: `set(Mailer::class, fn (): Mailer => $this->createMock(Mailer::class))`.
 - `$client->getSession()` seeds the session before a request: `set()`, then

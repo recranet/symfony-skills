@@ -120,11 +120,12 @@ side effects by invoking it directly with a constructed message.
   the failure transport. `(new BatchDispatcher($bus))->dispatch($messages)`
   sends in batches; one message failing in the bus sends none.
 - `#[AsMessageMiddleware(bus: 'command.bus', before: ..., after: ...)]` adds a
-  middleware to a bus (`'*'` = all); `#[AsMessageHandler(before:, after:)]`
+  middleware to a bus (`before:`/`after:` take ids or classes of middleware on that bus) (`'*'` = all); `#[AsMessageHandler(before:, after:)]`
   orders the handlers of one message. A handler method may take `Envelope` or
   stamp-typed arguments after the message. Bus option `messages: [...]`
   restricts which classes a bus accepts.
-- Transport options: `claim_check: { cache_pool, max_size }` keeps bodies over
+- Transport keys (next to `dsn` and `options`, not inside `options`): `outbox`,
+  `inbox`, `sign`, `claim_check: { cache_pool, max_size }` keeps bodies over
   `max_size` bytes in a cache pool (with a `default_lifetime`);
   `cooldown_strategy: true` pauses consuming after failures in a row;
   `priority` orders `messenger:consume --all`.
@@ -132,9 +133,11 @@ side effects by invoking it directly with a constructed message.
   `messenger:show <transport> [<id>]` (`--stats`, `--class-filter`; listable
   transports); `messenger:failed:*` take `--failed-after`/`--failed-before`,
   `retry` also `--class-filter` and `--redispatch`; `FailedMessageRepository`
-  lists, removes and redispatches failed messages from code.
-  `messenger:stop-workers <transport>` or the `WorkerRestarter` service
-  restarts only some workers.
+  (`Messenger\Failure`) has `all()`, `find($id)`, `remove($envelope)` and
+  `redispatch($envelope)`, each with an optional `$transport`.
+  `messenger:stop-workers <transport>` or the invokable `WorkerRestarter`
+  service (`$restarter('async')`, any number of transport names) restarts only
+  some workers.
 - `sign: true` on a transport HMAC-signs all its messages and refuses
   unsigned or tampered ones; its failure transport and outbox must sign too.
   Enable it only on transports with no pending messages. Rotate the secret
@@ -146,12 +149,15 @@ side effects by invoking it directly with a constructed message.
   deprecated. Symfony's handlers of `RunCommandMessage`, `RunProcessMessage`,
   `ServiceCallMessage` and `RedispatchMessage` have it: route those messages
   to a signing transport.
-- `framework.messenger` is an alias of the `messenger` root key
-  (MessengerBundle, shipped by symfony/messenger).
+- `framework.messenger` and the `messenger` root key are
+  interchangeable (MessengerBundle, shipped by symfony/messenger); follow
+  the project's files.
 - Per-message AMQP priority: `new AmqpPriorityStamp(5)` (namespace
   `Symfony\Component\Messenger\Bridge\Amqp\Transport`; the docs'
   `Stamp\PriorityStamp` does not exist). The queue needs
   `options: { queues: { <name>: { arguments: { x-max-priority: N } } } }`, which RabbitMQ can't add to an existing queue.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
+
+Namespaces: `ChainStamp`, `DispatchOnFailureStamp` (`Symfony\Component\Messenger\Stamp`), `BatchDispatcher` (`Symfony\Component\Messenger`), `AsMessageMiddleware` (`Symfony\Component\Messenger\Attribute`), `WorkerRestarter` (`Symfony\Component\Messenger`).
 
 https://symfony.com/doc/8.2/messenger.html

@@ -49,8 +49,8 @@ description: "Symfony security - firewalls, authenticators, access tokens, OpenI
   `static fn (array $args, Request $request, ?object $controller): string`:
   `new Expression('"delete-item-" ~ args["post"].getId()')`. `tokenSource:` combines
   `IsCsrfTokenValid::SOURCE_PAYLOAD` (default), `SOURCE_QUERY`, `SOURCE_HEADER`.
-- A failed `#[IsCsrfTokenValid]` throws the `Security\Http`
-  `InvalidCsrfTokenException` (403); a nullable argument of that type receives
+- A failed `#[IsCsrfTokenValid]` throws
+  `Symfony\Component\Security\Http\Exception\InvalidCsrfTokenException` (403); a nullable argument of that type receives
   it instead and the controller runs.
 
 ## access_control
@@ -82,7 +82,8 @@ description: "Symfony security - firewalls, authenticators, access tokens, OpenI
   mb_strtolower($id))` normalizes the identifier lazily, before the user loader
   and login throttling use it.
 - "Log in with ..." an OpenID Connect provider: the `oidc_login` authenticator
-  (`provider_uri`, `client_id`, `client_authentication`, `scope`) with an
+  (`provider_uri`, `client_id`, `client_authentication: { client_secret_basic:
+  '%env(OIDC_CLIENT_SECRET)%' }` or another method key, `scope`) with an
   `oidc: ~` user provider. `authorization_params: { acr_values: ... }` only
   requests a level: check the token attribute `oidc_acr` (the ID token's
   `acr`, `null` when absent) in a voter.
@@ -135,23 +136,24 @@ public function __serialize(): array
 
 ## Recent authentication (sudo mode)
 
-- `IS_AUTHENTICATED_RECENTLY` (default 2 h, `recent_authentication_lifetime`)
-  and `IS_AUTHENTICATED_VERY_RECENTLY` (5 min,
-  `very_recent_authentication_lifetime`) work wherever roles do
+- `IS_AUTHENTICATED_RECENTLY` (default 2 h) and `IS_AUTHENTICATED_VERY_RECENTLY`
+  (5 min), set in seconds by `security.recent_authentication_lifetime` and
+  `very_recent_authentication_lifetime` (top level, not per firewall), work wherever roles do
   (`is_recently_authenticated()` in expressions). `access_token`, `http_basic` and
   `remember_me` users never have them.
 - Denied, they give a 403 unless the firewall can re-authenticate: `form_login`
   and `oidc_login` entry points do (the login page reads the attribute with
   `AuthenticationUtils::getReAuthenticationAttribute()`), otherwise set
-  `re_authentication_entry_point:` to a `ReAuthenticationEntryPointInterface`
-  service. Not on stateless firewalls.
+  the firewall's `re_authentication_entry_point:` to a `ReAuthenticationEntryPointInterface`
+  service (`startReAuthentication(Request $request, TokenInterface $token): Response`). Not on stateless firewalls.
 - After re-authentication only GET pages are redirected back: require the
   attribute on the page showing the form too, not only on the POST action.
 - `$vote?->requestReAuthentication($attribute)` before `return false` asks for
   re-authentication; `$token->getAuthenticationProofs()` maps
   `AuthenticationMethod::*` to timestamps; custom interactive authenticators
-  record methods with `AuthenticationMethodBadge` (otherwise `UNSPECIFIED`).
+  record methods with `new AuthenticationMethodBadge(AuthenticationMethod::PASSWORD, AuthenticationMethod::ONE_TIME_PASSWORD)`
+  (variadic string constants; otherwise `UNSPECIFIED`).
 
-Namespaces: `IsGrantedContext`, `IsCsrfTokenValid` (`Symfony\Component\Security\Http\Attribute`), `AccessDecision` (`Symfony\Component\Security\Core\Authorization`).
+Namespaces: `IsGrantedContext`, `IsCsrfTokenValid` (`Symfony\Component\Security\Http\Attribute`), `AccessDecision` (`Symfony\Component\Security\Core\Authorization`), `ReAuthenticationEntryPointInterface` (`Symfony\Component\Security\Http\EntryPoint`), `AuthenticationMethod` (`Symfony\Component\Security\Core\Authentication`), `AuthenticationMethodBadge` (`Symfony\Component\Security\Http\Authenticator\Passport\Badge`).
 
 https://symfony.com/doc/8.2/security.html

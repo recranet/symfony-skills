@@ -69,24 +69,18 @@ public function buildFormFlow(FormFlowBuilderInterface $builder, array $options)
 
 ## Forms on data classes
 
-```php
-#[AsFormType(['label' => 'User'])] // Symfony\Component\Form\Attribute\
-class UserDto
-{
-    #[FormField] // type guessed
-    public ?string $name = null;
-
-    #[FormField(TextareaType::class, ['label' => 'Bio'], name: 'about')]
-    public ?string $bio = null;
-}
-```
-
+- `#[AsFormType(['label' => 'User'])]` on a data class and `#[FormField]` on
+  its public properties (in `Symfony\Component\Form\Attribute`) make it a form
+  type with that class as `data_class`. A bare `#[FormField]` guesses the type;
+  `#[FormField(TextareaType::class, ['label' => 'Bio'], name: 'about')]` sets
+  type, options and field name.
 - The class is the form type (`createForm()`, `->add()`, `entry_type`). It
   must be in a directory the service config loads (older recipes exclude
   `src/Entity/`).
 - Options are compiled: no closures or runtime values; a callable is
   `[new Reference(Svc::class), 'method']`. Listeners, transformers and runtime
-  fields go in a type extension extending the data class.
+  fields go in an `AbstractTypeExtension` whose `getExtendedTypes()` returns the
+  data class.
 
 ## Types
 
@@ -99,10 +93,11 @@ class UserDto
   `placeholder_attr: []` (or `required: false`) restores it.
 - `EntityType` `uid_format`: symfony-uid.
 - `PolymorphicCollectionType`: `entry_types` keyed by name and an
-  `EntryTypeProviderInterface` `entry_type_provider` (`forModelData()`,
-  `forSubmittedData()` return the key; add an unmapped hidden key field to
+  `EntryTypeProviderInterface` `entry_type_provider` (`forModelData(mixed $data)`
+  and `forSubmittedData(mixed $data)` return the `int|string` key; add an unmapped hidden key field to
   each entry type); per-key `entry_options`, `data-prototype-<key>`.
-- `entry_name: 'id'` (or a callable) on both collection types names entry
+- `entry_name: 'id'` (or a callable `fn (mixed $entry, int|string $key)`
+  returning the name) on both collection types names entry
   forms by id, so reordering between render and submit can't misroute data;
   prefix new ones (`new_1`).
 - A `data_class` with required constructor arguments or promoted readonly
@@ -119,10 +114,15 @@ class UserDto
   symfony/form alone doesn't enable it.
 - `allow_array_submission: true` lets `PRE_SUBMIT` listeners turn an array into a scalar.
 - `ChoiceType` `sort_choices` (by translated label, needs intl),
-  `choice_help`; `BoundsType` for from/to ranges.
+  `choice_help`; `BoundsType` for ranges: children `from` and
+  `to` of `type` (default `TextType`), `options`/`from_options`/`to_options`,
+  `compare: true` (or a callable) rejects from > to. The data is an array with
+  `from` and `to` keys, or an object with those properties.
 - Date/time types take `input: 'date_point'`; enum properties guess `EnumType`.
 - Nested options: `$resolver->setOptions('address', function (OptionsResolver $r) {...})`;
   `setDefault()` takes that closure as the default value itself.
 - `sanitize_html` on text fields: symfony-html-sanitizer.
+
+Namespaces: `PolymorphicCollectionType`, `BoundsType` (`Symfony\Component\Form\Extension\Core\Type`), `EntryTypeProviderInterface` (`Symfony\Component\Form`).
 
 https://symfony.com/doc/8.2/forms.html

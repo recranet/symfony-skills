@@ -16,8 +16,9 @@ Store the result and render it with `|raw`; don't sanitize again on read.
 - URL keys take `allowed_`: `allowed_link_schemes`, `allowed_link_hosts`,
   `allowed_media_schemes`, `allowed_media_hosts`; the others mirror the
   methods (`allow_relative_links`, `allow_elements`, ...).
-- `framework.html_sanitizer` is an alias of the `html_sanitizer` root key
-  (HtmlSanitizerBundle, shipped by symfony/html-sanitizer).
+- `framework.html_sanitizer` and the `html_sanitizer` root key are
+  interchangeable (HtmlSanitizerBundle, shipped by symfony/html-sanitizer); follow
+  the project's files.
 - Without a target (`HtmlSanitizerInterface`, the `html_sanitizer` service, the
   form option without `sanitizer`, `|sanitize_html`) you get the `default`
   sanitizer, `allowSafeElements()` with the default URL rules.

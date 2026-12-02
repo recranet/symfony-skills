@@ -38,7 +38,8 @@ description: "Validate data with symfony/validator - constraint attributes, cust
 - A group-less `Valid` inside `Sequentially` cascades only after the preceding
   constraints pass.
 - `#[Assert\Callback('isPeriodValid', message: 'End must be after start.')]`:
-  with `message`, the callback returns a bool and `false` raises the violation.
+  with `message`, the callback (same arguments as always, `ExecutionContextInterface
+  $context, $payload`) returns a bool and `false` raises the violation.
 - An uncaught `ValidationFailedException` renders as a 422 response.
 - `File` checks `extensions` and `mimeTypes` independently.
 - Config root key is `validation` (ValidationBundle, shipped by

@@ -40,7 +40,8 @@ Type::objectShape(['id' => Type::int()]); // object{id: int}, always sealed
 - An override without PHPDoc inherits the parent's if the native types match
   (else the native type, silently). A member declared only in a generic parent
   gets the child's `@extends` type for `T` only via PropertyInfo or
-  `resolve($r, $contextFactory->createFromClassName(Child::class, Parent::class))`;
+  `resolve($r, (new TypeContextFactory())->createFromClassName(Child::class, Parent::class))`
+  (`Symfony\Component\TypeInfo\TypeContext`);
   else `T` stays a `TemplateType`.
 - `type_info.aliases` (`Money: int`; `framework.type_info` is an alias) adds
   global aliases.

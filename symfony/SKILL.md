@@ -65,7 +65,7 @@ third-party library only when none fits, and say so.
   `MimeTypesInterface::guessMimeType()` instead of `finfo`; Intl's `Countries`,
   `Currencies`, `Languages`, `Timezones` instead of hard-coded lists.
 - Give an `ExpressionLanguage` you create a
-  `new ConstantFunctionProvider(['App\Enum\*::*'])` listing what
+  `new ConstantFunctionProvider(['App\Enum\*::*'])` (`Symfony\Component\ExpressionLanguage`) listing what
   `constant()`/`enum()` may read; the built-in ones are deprecated.
 - AssetMapper: importmap and `asset-map:compile` instead of Webpack Encore or a
   Node build; `import data from './data.json'` gives a Promise of the parsed JSON
@@ -166,7 +166,9 @@ third-party library only when none fits, and say so.
   `after:`) orders a listener relative to another one, no priority needed.
 - The `event_dispatcher` service is compiled: calling `addListener()` or
   `addSubscriber()` on it is deprecated. Declare listeners as services, or wrap
-  it in a `ScopedEventDispatcher` for temporary ones.
+  it, `new ScopedEventDispatcher($dispatcher)` (same namespace as
+  `EventDispatcher`), add temporary listeners to it and dispatch through it;
+  it runs them with the compiled ones, by priority.
 - Autowire `Symfony\Contracts\EventDispatcher\EventDispatcherInterface`; the
   component's interface alias is deprecated.
 

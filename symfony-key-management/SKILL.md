@@ -10,14 +10,11 @@ Experimental (no BC promise). `composer require symfony/key-management` plus a b
 `symfony/doctrine-orm-key-management` (attributes). The secrets vault holds config secrets
 (the KMS DSN included); this component encrypts app data.
 
-```yaml
-key_management:
-    default_client: app   # needed with several clients
-    clients:
-        app: '%env(KMS_DSN)%'
-    store:
-        key_id: 'alias/app-key'
-```
+Config: `key_management.clients.<name>: '%env(KMS_DSN)%'` (`default_client: <name>` with
+several clients) and `key_management.store.key_id: 'alias/app-key'`. `key_management` is a
+root key only (KeyManagementBundle). The store table, `key_management_data_keys` on
+`doctrine.dbal.default_connection` (`store.table`, `store.connection`), is declared to the
+ORM schema tools, so `make:migration` creates it.
 
 DSNs: `aws-kms://default?region=eu-west-1` (no credentials: async-aws chain),
 `sodium://?keys[app-key]=<base64url of 32 bytes>` (the user generates the key and stores the
@@ -30,17 +27,24 @@ secrets.
 - `EncrypterInterface::encrypt($keyId, $plaintext, $aad = ''): Ciphertext` calls the provider
   (4 KiB cap on AWS); store `$c->blob` and `$c->keyId`, read with
   `decrypt(new Ciphertext($blob, $keyId), $aad)`. Larger data:
-  `EnvelopeEncrypterInterface::encrypt()` returns an `Envelope`; store `(string) $envelope`,
+  `EnvelopeEncrypterInterface::encrypt($key, $plaintext, $aad = '')` (`$key`: a key id, or
+  a scope with a store) returns an `Envelope`; store `(string) $envelope`,
   read with `EnvelopeDecrypterInterface::decrypt(Envelope::fromBytes($bytes), $aad)`.
 - AAD comes from the context (column, tenant), never the ciphertext. Backends that can't
   enforce it throw `UnsupportedOperationException` (direct calls; envelopes enforce it everywhere).
-- A client with `members: {aws: ~, azure: 'app-key'}` wraps under each, reads through any;
-  `retired: [name]` keeps a member readable only.
+- A client declared as a map instead of a DSN,
+  `clients.<name>: {members: {aws: ~, azure: 'app-key'}, retired: [...]}` (other client names, each mapped to the
+  master key it wraps under, `~` for the key id passed to each call) wraps under each, reads
+  through any;
+  `retired` keeps a member readable only.
 - Without a store, a DB writer can forge envelopes under any key your credentials can use:
   scope IAM to your key ARNs or check `$envelope->keyId`; a sealed-box public key or one
   composite member's encrypt right also forges. A store (its `secret`) closes this.
 
 ## Store and rotation
+
+`max_age`, `read_self_contained`, `client`, `allowed_clients`, `secret` and
+`bind_wrapping_context` are keys of `key_management.store`.
 
 - A `store` switches the envelope interfaces: the first argument becomes a scope
   (`'user.email'`) sharing a data key for `max_age` (30 days). Older self-contained payloads
@@ -57,15 +61,11 @@ secrets.
 
 ## Doctrine columns
 
-```php
-#[ORM\Column(nullable: true)]
-#[Encrypted(key: 'user.email')] // omit key with a store: per-column scope
-private ?string $email = null;
-
-#[ORM\Column(length: 64, nullable: true)]
-#[BlindIndexed('email', 'user-email')]
-private ?string $emailIndex = null;
-```
+- `#[Encrypted(key: 'user.email')]` next to `#[ORM\Column(nullable: true)]` encrypts a
+  property (attributes in `Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Attribute`;
+  the column keeps its mapped type, stored as binary); omit `key` with a store for a per-column scope. Searchable: a second
+  `#[ORM\Column(length: 64, nullable: true)] private ?string $emailIndex` with
+  `#[BlindIndexed('email', 'user-email')]`.
 
 - The mapped type converts, then the value is encrypted into a blob. For XML mapping or
   entities outside the service dirs, declare
@@ -73,13 +73,15 @@ private ?string $emailIndex = null;
   column with that type name.
 - Key and wrapped type name are authenticated: changing either needs a data rewrite. Existing
   rows are not encrypted by adding `#[Encrypted]`; migrate them or reads fail.
-- Not searchable. Blind index: a `BlindIndex` service with `$kms`,
-  `$wrappedKey: Ciphertext(<wrapped, base64-decoded: '%env(base64:BLIND_INDEX_WRAPPED)%'>,
-  <key_id>)` from `key-management:generate-data-key alias/app-key | jq '{key_id, wrapped}'`
+- Not searchable. Blind index: a `Symfony\Component\KeyManagement\BlindIndex` service with
+  `$kms: '@key_management.<client>'` (each client is the service `key_management.<name>`),
+  `$wrappedKey: !service { class: Symfony\Component\KeyManagement\Ciphertext, arguments:
+  ['%env(base64:BLIND_INDEX_WRAPPED)%', '<key_id>'] }` from `key-management:generate-data-key alias/app-key | jq '{key_id, wrapped}'`
   (the command also prints the plaintext key; the filter keeps it out of the output; no
   `--aad`, the index unwraps without one) and
-  `$projection` (`Email`, `EmailDomain`, `Verbatim`), tagged `key_management.blind_index` with
-  `index: user-email`. ORM flushes fill the column; query
+  `$projection: !service { class: ...\Projection\Email }` (`Email`, `EmailDomain`, `Verbatim` in
+  `Symfony\Component\KeyManagement\BlindIndex\Projection`), tagged `key_management.blind_index` with
+  `index: user-email` (the tag fills `$name`). ORM flushes fill the column; query
   `findOneBy(['emailIndex' => $index->of($email)])`. Backfill existing rows; DBAL writes and
   bulk `UPDATE`s leave tags stale; never change its key or name; index high-entropy values only.
 - `NULL` is stored in clear and values can be copied between rows: for 2FA-like secrets keep
@@ -89,9 +91,14 @@ private ?string $emailIndex = null;
 
 - `key-management:encrypt|decrypt` read stdin, self-contained envelopes only; `decrypt`
   prints plaintext: redirect it to a file instead of reading it.
-- Tests: `Test\InMemoryKms`, `new StoredEnvelopeEncrypter(new Test\InMemoryDataKeyStore())`,
-  `Test\SwitchableKms` (`->down = true`); app tests use a `sodium://` DSN.
+- Tests: `Test\InMemoryKms` (an `EncrypterInterface`/`DecrypterInterface`/`DataKeyGeneratorInterface`;
+  autowire the default client by those interfaces), `new StoredEnvelopeEncrypter(new Test\InMemoryDataKeyStore())`
+  (the store builds its own `InMemoryKms`; pass `['default' => $kms]` first to share one) (store first, optional
+  self-contained decrypter second; `Symfony\Component\KeyManagement`), `new Test\SwitchableKms($inner)`,
+  (`->down = true`); app tests use a `sodium://` DSN.
 - Losing the master key, a store `secret` or the only member wrapping a frame loses the data.
   Local and Flysystem keys sit in the process: dev or self-hosted only.
+
+Namespaces: `EncrypterInterface`, `Ciphertext`, `Envelope`, `EnvelopeEncrypterInterface`, `EnvelopeDecrypterInterface` (`Symfony\Component\KeyManagement`).
 
 https://symfony.com/doc/8.2/key_management.html

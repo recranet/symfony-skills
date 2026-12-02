@@ -54,8 +54,9 @@ The consumer is `#[AsRemoteEventConsumer('acme')]` implementing
 `ConsumerInterface::consume(RemoteEvent $event): void` (`Symfony\Component\RemoteEvent\Attribute\AsRemoteEventConsumer`,
 `Symfony\Component\RemoteEvent\Consumer\ConsumerInterface`).
 
-`framework.webhook` and `framework.remote_event` are aliases of the `webhook`
-and `remote_event` root keys (WebhookBundle, RemoteEventBundle).
+`framework.webhook`/`framework.remote_event` and the `webhook`/`remote_event`
+root keys (WebhookBundle, RemoteEventBundle) are interchangeable; follow the
+project's files.
 
 ## Receiving
 
@@ -93,7 +94,7 @@ and `remote_event` root keys (WebhookBundle, RemoteEventBundle).
 - `webhook.transport` POSTs JSON with `Webhook-Event`, `Webhook-Id`,
   `Webhook-Timestamp` and
   `Webhook-Signature: <algo>=<hex HMAC of name, id and body concatenated>`,
-  which the generic parser `webhook.request_parser` verifies. Both follow
+  which the generic parser `webhook.request_parser` verifies. Both follow the config keys
   `webhook.event_header_name`, `id_header_name`, `timestamp_header_name`,
   `signature_header_name` and `signing_algorithm` (legacy only).
 - `webhook.signature_format`: `legacy` (default, above), `standard` (Standard
@@ -102,8 +103,8 @@ and `remote_event` root keys (WebhookBundle, RemoteEventBundle).
   timestamps beyond `timestamp_tolerance` (300 s, 0 = off) are rejected) or
   `transitional` (both signatures, either accepted) to migrate receivers.
 - A 3xx-5xx answer throws, so Messenger retries.
-- Customer-supplied URLs: `webhook.no_private_network: true` (optional
-  `subnets`, `allow_list`) against SSRF; `webhook.http_client` picks the client.
+- Customer-supplied URLs: `webhook.no_private_network: true` (or
+  `{ subnets: [...], allow_list: [...] }`) against SSRF; `webhook.http_client` picks the client.
 
 Namespaces: `MailerDeliveryEvent`, `MailerEngagementEvent` (`Symfony\Component\RemoteEvent\Event\Mailer`), `SmsEvent` (`Symfony\Component\RemoteEvent\Event\Sms`).
 

@@ -73,8 +73,9 @@ be combined).
   `ObjectMapperInterface`; it then gets the mapper running the current `map()`,
   as `MapCollection` does.
 - A transformer shared by several properties implements
-  `MappingAwareTransformCallableInterface`: `__invoke()` takes a fourth
-  `?Map $mapping` whose `source`/`target` are the property names being mapped.
+  `MappingAwareTransformCallableInterface` (`Symfony\Component\ObjectMapper`):
+  `__invoke(mixed $value, object $source, ?object $target, ?Map $mapping = null): mixed`;
+  the `Map`'s `source`/`target` are the property names being mapped.
 
 ## Nested objects and collections
 
@@ -94,7 +95,7 @@ be combined).
   (MappingException without one), `new MapCollection(targetClass: Line::class)`
   to that class; both return a plain array with the keys kept.
 - For a Doctrine `Collection` property, wrap it:
-  `new IterableToArrayCollection(new MapCollection(...))` (Doctrine bridge)
+  `new IterableToArrayCollection(new MapCollection(...))` (`Symfony\Bridge\Doctrine\ObjectMapper\Transform`)
   returns an `ArrayCollection`; or let the property accessor write the array
   through an `addX()`/`removeX()` pair. The items are new objects on every
   `map()`, so updating an existing entity replaces all its children; sync

@@ -36,8 +36,9 @@ description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL 
   `pgsql+advisory:...`, `mysql+advisory://...`), a list of them, or a connection
   entry: `default: '%env(LOCK_DSN)%'`, `invoice: ['semaphore', 'redis://r2.docker']`,
   `report: [{ service_id: 'doctrine.dbal.lock_connection', advisory: true }]`.
-- `framework.lock` is an alias of the `lock` root key (LockBundle, shipped by
-  symfony/lock).
+- `framework.lock` and the `lock` root key are
+  interchangeable (LockBundle, shipped by symfony/lock); follow
+  the project's files.
 - Declaring named locks without `default` leaves no autowirable `LockFactory`.
 - Several stores form a `CombinedStore` that needs a majority (with two stores:
   both).
@@ -55,20 +56,15 @@ description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL 
 
 ## Controllers
 
-```php
-use Symfony\Component\HttpKernel\Attribute\Lock;
-use Symfony\Component\Lock\LockInterface;
-
-#[Lock('order-{id}', ttl: 120)]
-#[Route('/order/{id}/export', methods: ['POST'])]
-public function export(int $id, LockInterface $lock): Response
-```
-
+- `#[Lock('order-{id}', ttl: 120)]` (`Symfony\Component\HttpKernel\Attribute\Lock`)
+  on an action locks it per key; a `LockInterface $lock` argument receives the
+  lock.
 - A concurrent request gets a `ConcurrentRequestHttpException` (409). A
   nullable `?LockConflictedException $conflict = null` argument receives it
   instead, and the controller then runs without the lock.
 - The key is a string with `{name}` placeholders for request attributes (route
-  parameters), an `Expression` (`request`, `args`, `this`) or a closure. The
+  parameters), an `Expression` (`request`, `args`, `this`) or a closure
+  `static fn (array $args, Request $request, ?object $controller)`. The
   lock is taken before argument resolvers and `#[IsGranted]` run, except for
   keys that read `args` or are closures.
 - Options: `factory` (named lock), `ttl` (default 30 s, never refreshed by

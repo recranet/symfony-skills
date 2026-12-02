@@ -29,30 +29,26 @@ description: "Recurring work with symfony/scheduler - #[AsCronTask] and #[AsPeri
   the senders configured for their class; a class without a sender still runs in the
   worker. Leaving the option unset is deprecated (it becomes `true` in 9.0).
 - Attribute tasks are `ServiceCallMessage`/`RunCommandMessage`, so routing the task's
-  own class does nothing: route those classes or set `transports:`, which wins over
-  routing. `new RedispatchMessage($message, 'async')` does the same in a provider;
+  own class does nothing: route those classes in `messenger.yaml` (the routing rule of
+  symfony-messenger); `transports:` on one task wins over routing. `new RedispatchMessage($message, 'async')` does the same in a provider;
   without transport names it goes to the class's senders. Middleware and scheduler
   events see the wrapped message, which carries a `ScheduledStamp`. Attribute tasks
   routed off the worker need a signing transport (symfony-messenger).
 - A routed message must be serializable. `PreRunEvent`, `PostRunEvent` and
   `FailureEvent` fire twice per run: in the scheduler worker (`getResult()` is `null`)
   and in the consuming worker. In the consuming worker `MessageContext::$trigger` is a
-  `SerializedTrigger` whose `getNextRunDate()` throws; read `nextTriggerAt`.
+  `SerializedTrigger` whose `getNextRunDate()` throws; read
+  `$envelope->last(ScheduledStamp::class)->messageContext->nextTriggerAt`
+  (`Symfony\Component\Scheduler\Messenger\ScheduledStamp`; a handler can take the stamp as an argument).
 
-```yaml
-scheduler:
-    use_messenger_routing: true
-    schedules:
-        default:
-            stateful: true
-            process_only_last_missed_run: true
-```
-
-- `framework.scheduler` is an alias of the `scheduler` root key (SchedulerBundle,
-  shipped by symfony/scheduler).
+- Config: `scheduler.use_messenger_routing: true` and per schedule
+  `scheduler.schedules.<name>.stateful: true` / `process_only_last_missed_run: true`.
+- `framework.scheduler` and the `scheduler` root key are
+  interchangeable (SchedulerBundle, shipped by symfony/scheduler); follow
+  the project's files.
 - `stateful: true` keeps the state in `cache.scheduler` and, when `lock.factory`
-  exists, locks the schedule; point `cache_pool`/`lock_factory` at shared stores on
-  multi-host setups. It covers attribute tasks and provider schedules alike.
+  exists, locks the schedule; on multi-host setups point the schedule's own
+  `scheduler.schedules.<name>.cache_pool`/`lock_factory` at shared stores. It covers attribute tasks and provider schedules alike.
 
 ## Schedule providers
 
@@ -73,7 +69,7 @@ command the message is `new RunCommandMessage('app:x --y=1')`
 - Memoize the `Schedule`: `add()`, `remove()`, `removeById()` and `clear()` at runtime
   restart the trigger heap, but only in the worker process holding that instance.
   When the tasks come from data edited elsewhere, read it in the provider and call
-  the `WorkerRestarter` service with `'scheduler_default'` after each change
+  the invokable `WorkerRestarter` service with `'scheduler_default'` after each change
   (`messenger:stop-workers scheduler_default` from the CLI).
 - Without `stateful()` a restarted worker forgets the last run: runs missed while it
   was down are skipped and periodic triggers restart their period. With it every
@@ -88,8 +84,10 @@ command the message is `new RunCommandMessage('app:x --y=1')`
   its messages only; passing a dispatcher to `new Schedule()` is deprecated.
   `PreRunEvent::shouldCancel(true)` skips the message, `FailureEvent::shouldIgnore(true)`
   swallows the error.
-- `new ExcludeTimeOfDayTrigger($inner, '23:00', '04:00', ?$timezone)` skips the same
-  window every day (it may span midnight).
+- `RecurringMessage::trigger(new ExcludeTimeOfDayTrigger($inner, '23:00', '04:00', ?$timezone), $message)`
+  skips the same window every day (it may span midnight); `$inner` is any
+  `TriggerInterface`, e.g. `CronExpressionTrigger::fromSpec('*/5 * * * *')` (both in
+  `Symfony\Component\Scheduler\Trigger`).
 - `debug:scheduler` lists the next runs (`--sort` orders them by date).
 
 Namespaces: `RedispatchMessage` (`Symfony\Component\Messenger\Message`), `PreRunEvent`, `PostRunEvent`, `FailureEvent` (`Symfony\Component\Scheduler\Event`; the `before()`/`after()`/`onFailure()` listener receives one).

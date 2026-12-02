@@ -5,16 +5,16 @@ description: "State machines and workflows with symfony/workflow - places, trans
 
 # symfony/workflow
 
-- Each workflow under `framework.workflows.<name>` needs `supports: [App\Entity\Order]`
-  and `marking_store: { type: method, property: status }`; `method` reads a
+- Each workflow under `framework.workflows.<name>` takes `supports: [App\Entity\Order]`
+  (see below) and `marking_store: { type: method, property: status }`; `method` reads a
   public `getStatus()`/`setStatus()` when present, else the public property.
 - `type` defaults to `state_machine` (one current place). A `workflow` marks
   several places at once; its marking property holds `['place' => tokenCount]`.
 - Without `supports` or `support_strategy` the workflow is not in the
   registry: it works only injected, not in the Twig `workflow_*` functions.
-- `framework.workflows` is an alias of the `workflow` root key (WorkflowBundle,
-  shipped by symfony/workflow), which holds the workflows directly:
-  `workflow: {order: {...}}`.
+- `framework.workflows` and the `workflow` root key are interchangeable
+  (WorkflowBundle, shipped by symfony/workflow); follow the project's files.
+  The root key holds the workflows directly: `workflow: {order: {...}}`.
 - `places` may be left out (taken from the transitions), or be
   `'App\Enum\OrderStatus::*'` (a `FQCN::glob` over constants or enum cases;
   backed-enum cases give their backing values, like `!php/enum` below).
@@ -72,19 +72,13 @@ final class OrderStateMachine
 
     #[Transition(from: OrderStatus::Placed, to: OrderStatus::Paid)]
     public const PAY = 'pay';
-
-    #[Transition(from: OrderStatus::Cart, to: OrderStatus::Cancelled)]
-    #[Transition(from: OrderStatus::Placed, to: OrderStatus::Cancelled)]
-    public const CANCEL = 'cancel';
-
-    #[AsGuardListener(transition: self::PAY)]
-    public function guardPay(GuardEvent $event): void
-    {
-    }
 }
 ```
 
-- Attributes live in `Symfony\Component\Workflow\Attribute`. The name is the
+Listener attributes go on its methods: `#[AsGuardListener(transition: self::PAY)]`.
+
+- Attributes live in `Symfony\Component\Workflow\Attribute`; `WorkflowTrait` and `Arc`
+  in `Symfony\Component\Workflow`. The name is the
   snake_cased short class name without a `Workflow` or `StateMachine` suffix
   (`order`), unless `name:` is set. Other arguments are the config keys in
   camelCase (`type: WorkflowType::Workflow`, `initialMarking`, `markingStore`,
@@ -103,5 +97,7 @@ final class OrderStateMachine
   other workflow methods: inject the class itself and add domain methods to it.
 - Workflow listener attributes in the class listen to its workflow when
   `workflow:` is omitted.
+
+Namespaces: `WorkflowType` (`Symfony\Component\Workflow`).
 
 https://symfony.com/doc/8.2/workflow.html

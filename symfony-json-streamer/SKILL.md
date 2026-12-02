@@ -35,7 +35,7 @@ streams it with the writer (see `symfony-serializer`).
 - Null values of nullable properties are left out unless the
   `include_null_properties` option is `true`. Options are the third argument of
   `write()`/`read()`.
-- `json_streamer.default_options` (or `framework.json_streamer`) sets options for every call
+- `json_streamer.default_options` (or `framework.json_streamer.default_options`) sets options for every call
   (`include_null_properties`, or your own keys, which reach transformers'
   `$options`).
 - Dates are written as RFC 3339; the `date_time_format` and
@@ -108,6 +108,6 @@ streams it with the writer (see `symfony-serializer`).
 `JsonCrawler` (symfony/json-path) on a `fopen()` resource needs json-streamer
 and reads only what a simple path needs.
 
-Namespaces: `PropertyMetadata` (`Symfony\Component\JsonStreamer\Mapping`; `withAdditionalValueTransformer(string|\Closure)` takes a transformer service id, a callable name or a closure).
+Namespaces: `StreamWriterInterface`, `StreamReaderInterface` (`Symfony\Component\JsonStreamer`), `PropertyMetadata` (`Symfony\Component\JsonStreamer\Mapping`; `withAdditionalValueTransformer(string|\Closure)` takes a transformer service id, a callable name or a closure).
 
 https://symfony.com/doc/8.2/serializer/streaming_json.html

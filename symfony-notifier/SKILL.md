@@ -5,8 +5,9 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 
 # symfony/notifier
 
-- `framework.notifier` is an alias of the `notifier` root key (NotifierBundle,
-  shipped by symfony/notifier).
+- `framework.notifier` and the `notifier` root key are
+  interchangeable (NotifierBundle, shipped by symfony/notifier); follow
+  the project's files.
 - Chat DSNs go in `framework.notifier.chatter_transports`; SMS, push and
   desktop DSNs go in `texter_transports`. Firebase is a chatter. Without a
   transport of a kind, the `chatter`/`texter` service and its interface alias
@@ -40,7 +41,7 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
   returns `?EmailMessage`, built with `EmailMessage::fromNotification($this, $recipient)`); returning `null` keeps the
   default message.
 - The `email` channel exists only with the mailer enabled. Its From is a from
-  set in `asEmailMessage()`, else `framework.mailer.envelope.sender`, else the
+  set in `asEmailMessage()` (`$message->getMessage()->from(...)`), else `framework.mailer.envelope.sender`, else the
   mailer's `headers.From` (one address); otherwise `LogicException`. Its
   emails count in the mailer assertions, not the notification ones.
 - `framework.notifier.admin_recipients` (`[{ email: ..., phone: ... }]`) get a notification for each Messenger message that failed
@@ -81,7 +82,7 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 - Firebase uses the FCM v1 API with a service account:
   `firebase://CLIENT_EMAIL@default?project_id=...&private_key_id=...&private_key=...`
   (URL-encoded key); the old `firebase://USERNAME:PASSWORD@default` no longer
-  sends (`IncompleteDsnException`). `new FirebaseOptions($target, ...)`
+  sends (`IncompleteDsnException`). `new FirebaseOptions($target, $options = [], $data = [], $targetType = TargetType::Topic)`
   targets a topic; a device token needs `targetType: TargetType::Token`.
   `AndroidNotification`/`IOSNotification`/`WebNotification` are deprecated
   (use `FirebaseOptions`).
@@ -92,6 +93,6 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
   `asPushMessage()`; overrides and context go there (`overrides:`, `context:`).
   `NovuSubscriberRecipient`'s `$overrides` and `getOverrides()` are deprecated.
 
-Namespaces: `Recipient`, `NoRecipient` (`Symfony\Component\Notifier\Recipient`), `Notification`, `*NotificationInterface` (`Symfony\Component\Notifier\Notification`), `EmailMessage` and the other messages (`Symfony\Component\Notifier\Message`), `<Bridge>Options` (`Symfony\Component\Notifier\Bridge\<Bridge>`).
+Namespaces: `AdminRecipientsProviderInterface` (`Symfony\Component\Notifier`, `getAdminRecipients(): array`), `FirebaseOptions`, `TargetType` (`Symfony\Component\Notifier\Bridge\Firebase`), `Recipient`, `NoRecipient` (`Symfony\Component\Notifier\Recipient`), `Notification`, `*NotificationInterface` (`Symfony\Component\Notifier\Notification`), `EmailMessage` and the other messages (`Symfony\Component\Notifier\Message`), `<Bridge>Options` (`Symfony\Component\Notifier\Bridge\<Bridge>`).
 
 https://symfony.com/doc/8.2/notifier.html

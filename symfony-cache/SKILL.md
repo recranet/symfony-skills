@@ -16,8 +16,9 @@ description: Cache expensive work with symfony/cache - pools, cache contracts, s
   `default_mongodb_provider`;
   `cache.adapter.doctrine_dbal` uses `default_doctrine_dbal_provider`, default
   `database_connection`).
-- `framework.cache` is an alias of the `cache` root key (CacheBundle, shipped
-  by symfony/cache).
+- `framework.cache` and the `cache` root key are
+  interchangeable (CacheBundle, shipped by symfony/cache); follow
+  the project's files.
 - A computed value that could not be stored is still returned; pass a 4th
   `$metadata` argument to `get()` and check
   `isset($metadata[ItemInterface::METADATA_SAVE_FAILED])` to log it.
@@ -29,16 +30,9 @@ description: Cache expensive work with symfony/cache - pools, cache contracts, s
 
 ## Backend from a DSN
 
-```yaml
-framework:
-    cache:
-        default_provider: '%env(APP_CACHE_DSN)%'   # instead of `app:`; adapter deduced from the DSN
-        pools:
-            app.catalog.cache:
-                provider: '%env(CATALOG_CACHE_DSN)%' # no `adapter`: deduced too
-```
-
-A DSN-deduced pool with `tags: true` gets the generic `TagAwareAdapter`; set
+`framework.cache.default_provider: '%env(APP_CACHE_DSN)%'` replaces `app:` and
+deduces the adapter from the DSN; a pool with `provider: '%env(CATALOG_CACHE_DSN)%'`
+and no `adapter` is deduced too. A DSN-deduced pool with `tags: true` gets the generic `TagAwareAdapter`; set
 the `*_tag_aware` adapter explicitly for native tags.
 
 Outside a pool, `AbstractAdapter::createAdapter($connection, $namespace)` builds

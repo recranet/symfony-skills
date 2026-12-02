@@ -10,8 +10,9 @@ description: Outbound HTTP with symfony/http-client - scoped clients, retries, t
   `rate_limiter: <name of a framework.rate_limiter limiter>` (requires
   symfony/rate-limiter) and `caching: true` (a `CachingHttpClient` on the
   `cache.http_client` pool).
-- `framework.http_client` is an alias of the `http_client` root key
-  (HttpClientBundle, shipped by symfony/http-client).
+- `framework.http_client` and the `http_client` root key are
+  interchangeable (HttpClientBundle, shipped by symfony/http-client); follow
+  the project's files.
 - Autowire a scoped client with `#[Target('github.client')]`; matching by
   parameter name alone is deprecated.
 - Failover: `retry_failed: { base_uris: ['https://b.example.com/'] }` on a
@@ -87,17 +88,12 @@ shared: ..., max_ttl: ... }`: `cache_pool` (default `cache.http_client`), `share
 - A response is stored only once its body has been read entirely.
 - `extra.no_cache: true` on a request bypasses the cache.
 
-```php
-use Symfony\Component\HttpClient\CachePolicy;
-
-$response = $this->catalogClient->request('GET', 'products/new', [
-    // also receives int $statusCode and array $headers (lowercase names => lists of values)
-    'extra' => ['cache_policy' => fn (CachePolicy $policy) => $policy
-        ->tag('new-products')   // invalidateTags(['new-products']) on the cache_pool
-        ->expiresAfter(3600),   // fresh for 1h whatever the headers say, even no-store; max_ttl still caps
-    ],
-]);
-```
+- Per request, `'extra' => ['cache_policy' => fn (CachePolicy $policy) => $policy->tag('new-products')->expiresAfter(3600)]`
+  (`Symfony\Component\HttpClient\CachePolicy`; called positionally as
+  `($policy, int $statusCode, array $headers)`, headers as lowercase names to lists of values).
+  `tag()` makes it invalidatable with `invalidateTags()` on the `cache_pool`;
+  `expiresAfter()` keeps it fresh whatever the headers say, even `no-store`,
+  still capped by `max_ttl`.
 
 `$policy->tagFromBody(fn (string $body): array => [...])` derives tags from
 the body (needs the default `buffer: true`); on revalidation the

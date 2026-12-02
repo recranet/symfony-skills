@@ -109,4 +109,6 @@ messages.
   payloads) checks that the entity exists; `identifierField:` looks up by
   another field.
 
+Namespaces: `EntityExists` (`Symfony\Bridge\Doctrine\Validator\Constraints`).
+
 https://symfony.com/doc/8.2/doctrine.html

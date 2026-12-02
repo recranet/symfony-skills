@@ -15,8 +15,10 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
 - Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`;
   matching by parameter name alone (`$anonymousApiLimiter`) is deprecated.
 - The service id is `limiter.<name>`.
-- `framework.rate_limiter` is an alias of the `rate_limiter` root key
-  (RateLimiterBundle, shipped by symfony/rate-limiter).
+- `framework.rate_limiter` and the `rate_limiter` root key are
+  interchangeable (RateLimiterBundle, shipped by symfony/rate-limiter); follow
+  the project's files. The root key holds the limiters directly:
+  `rate_limiter: {api: {...}}`.
 - Compound: `consume()` stops at the first sub-limiter that rejects, so list
   them from most specific to most global. A map gives some a fixed key shared
   by all clients: `limiters: { two_per_minute: ~, global_quota: { key: 'global' } }`.
@@ -38,8 +40,10 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
   Compound limiters throw `ReserveNotSupportedException` on `reserve()`.
 - `consume()->ensureAccepted()` throws `RateLimitExceededException`.
 - Limits known only at runtime: inject `RateLimiterBuilder`
-  (`slidingWindow($id, $limit, $interval)`, `fixedWindow(…, $anchorAt)`,
-  `tokenBucket(…, $amount)`, `compound(...)`, `noop()`). Equal `$id`s share
+  (`slidingWindow($id, $limit, $interval)`, `fixedWindow($id, $limit, $interval,
+  $anchorAt = null)`, `tokenBucket($id, $limit, $interval, $amount = 1)`,
+  `compound(...$factories)`, `noop()`; `$interval` is a `\DateInterval` or a
+  string like `'1 hour'`). Equal `$id`s share
   state, also with a configured limiter of that name.
 - With `framework.test`, `cache.rate_limiter` is cleared when each test ends;
   limiters with their own `cache_pool`/`storage_service` are not.
@@ -79,7 +83,8 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
   consumed limit with the fewest requests left (its default, or null, when no
   attribute applied). A nullable `?RateLimitExceededException $exceeded = null`
   argument receives the rejection instead of the 429, and the controller runs.
-- Rejections dispatch `RateLimitExceededEvent` (`getLimiterName()`, `getKey()`,
+- Rejections dispatch `RateLimitExceededEvent` (`Symfony\Component\RateLimiter\Event`;
+  `getLimiterName()`, `getKey()`,
   `getRateLimit()`), observation only; a manual `consume()` does not.
 - `RateLimit` is not final: extend it to preset arguments shared by several
   controllers.
@@ -97,5 +102,7 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
   extend `AbstractRequestRateLimiter` there and implement
   `protected function getLimiters(Request $request): array` of `LimiterInterface`).
 - A rejected login also dispatches `RateLimitExceededEvent` (null key).
+
+Namespaces: `RateLimiterBuilder` (`Symfony\Component\RateLimiter`).
 
 https://symfony.com/doc/8.2/rate_limiter.html

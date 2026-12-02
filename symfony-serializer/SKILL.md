@@ -15,8 +15,9 @@ large JSON is `symfony-json-streamer`.
 - With a `groups` context, attributes without `#[Groups]` are left out
   (`'groups' => ['*']` takes all). `#[Groups]` on the class adds its groups to
   every property.
-  `ENABLE_DEFAULT_GROUPS => true` puts them in `Default` and the class short
-  name, so `['public', 'Default']` selects them too. `IGNORED_GROUPS` drops
+  `AbstractNormalizer::ENABLE_DEFAULT_GROUPS => true` puts them in `Default` and the class short
+  name, so `['public', 'Default']` selects them too.
+  `AbstractNormalizer::IGNORED_GROUPS` drops
   groups even when `groups` or `'*'` selects them.
 - `#[SerializedName]`/`#[SerializedPath]` repeat per group
   (`#[SerializedName('name', ['public'])]`; the one without groups is the
@@ -58,7 +59,7 @@ large JSON is `symfony-json-streamer`.
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws unless the call context has
   `AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION => true` (ignored in
-  `default_context`). `SKIP_INVALID_ATTRIBUTES => true` treats an invalid value
+  `default_context`). `AbstractNormalizer::SKIP_INVALID_ATTRIBUTES => true` treats an invalid value
   as absent.
 - `XmlEncoder` `force_collection: ['person']` always decodes that tag as a list.
 - Custom (de)normalizers read property types with
@@ -75,11 +76,14 @@ large JSON is `symfony-json-streamer`.
 `default_context` (e.g. `{ allow_extra_attributes: false }`). Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
-`framework.request.serializer`/`framework.response.serializer` pick the one for
+`framework.request.serializer`/`framework.response.serializer` (a service id,
+`serializer.partner_api`) pick the one for
 `#[MapRequestPayload]`/`#[MapQueryString]` and `#[Serialize]`. The
 validation-failure response is still rendered by the default serializer, so its
 violation paths ignore the named serializer's name converter.
-`framework.serializer` is an alias of the `serializer` root key (SerializerBundle).
+`framework.serializer` and the `serializer` root key are
+  interchangeable (SerializerBundle); follow
+  the project's files.
 
 `framework.profiler.collect_serializer_data` is deprecated: remove it.
 

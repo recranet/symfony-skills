@@ -48,7 +48,7 @@ $tui->run(); // blocks until stop(), then restores the terminal
   `LoaderWidget`/`CancellableLoaderWidget` start stopped: call `start()`.
 - `TabsWidget` (`add($widget->setLabel('Logs'))` or `[new TabItem($id,
   $label, $widget)]`, `TabPosition`, `onTabChange()`) and
-  `CollapsibleWidget($summary, $content, $expanded = false, $description)`
+  `CollapsibleWidget(string $summary, AbstractWidget $content, $expanded = false, ?string $description = null)`
   attach only the visible content, so hidden widgets get no focus or input.
   `KeyBindingWidget` shows the focused widget's first key per action
   (`setKeybindingLabels([...])` on a widget picks and orders them;
@@ -68,7 +68,8 @@ $tui->run(); // blocks until stop(), then restores the terminal
   $child, $context)` (`getContext()` is null while detached: return `[]`).
   `postRender(array $lines, RenderContext $context)` rewrites the finished
   box (padding and border included; cached like `render()`), with
-  `AnsiUtils::walkCells()` and `sliceToWidth()`.
+  static `AnsiUtils::walkCells(string $line): \Generator` and
+  `sliceToWidth(string $line, int $startCol, int $length): string`.
   `$tui->getWidgetRect($widget)` gives where it was last drawn.
 
 ## Styling
@@ -125,6 +126,6 @@ $tui->run(); // blocks until stop(), then restores the terminal
 
 Unit-test a widget with `$widget->render(new RenderContext(40, 24))`.
 
-Namespaces: `Key` (`Input`), `TickEvent` (`Event`), `Direction`, `Padding`, `Border` (`Style`), `RenderContext` (`Render`), `AbstractWidget`, `FocusableInterface`, `FocusableTrait`, `KeybindingsTrait`, `SettingItem` (`Widget`), all under `Symfony\Component\Tui`.
+Namespaces: `Key` (`Input`), `TickEvent` (`Event`), `Direction`, `Padding`, `Border` (`Style`), `RenderContext` (`Render`), `AbstractWidget`, `FocusableInterface`, `FocusableTrait`, `KeybindingsTrait`, `SettingItem` (`Widget`), `TabItem`, `TabPosition` (`Widget`), `MultiSelectEvent` (`Event`), `AnsiUtils` (`Ansi`), `ProgramStatus`, `ProgramState` (both in the `Terminal\ProgramStatus` namespace), all under `Symfony\Component\Tui`.
 
 https://symfony.com/doc/8.2/tui/index.html

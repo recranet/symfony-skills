@@ -53,7 +53,8 @@ a property. A bare `#[ORM\Column]` on a `DatePoint` property maps to
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
   timezone; `mockTime('2026-01-01')` uses the default timezone.
 - Code that calls `time()`, `date()` or `strtotime()` itself needs the PHPUnit
-  bridge's `ClockMock` (`#[Group('time-sensitive')]`), which follows the
+  bridge's `ClockMock` (`#[Group('time-sensitive')]`, active only with the
+  bridge's PHPUnit extension registered: symfony-testing), which follows the
   `MockClock` set by `mockTime()`.
 
 Namespaces: `DatePoint`, `ClockAwareTrait`, `MockClock` (`Symfony\Component\Clock`).

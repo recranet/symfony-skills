@@ -120,7 +120,7 @@ public function __invoke(
 - Every `a:b:c` name also runs as `a b c`; each level parses its own options
   (`docker --context=prod compose up --detach`), and sub-commands do not
   inherit their parent's options; read them via a `CommandChain $chain`
-  parameter: `$chain->getInput('docker')?->getOption('context')`.
+  parameter (`Symfony\Component\Console\CommandChain`): `$chain->getInput('docker')?->getOption('context')`.
 - A word that names a registered sub-command runs it instead of filling the
   parent's argument: with `app:import` and `app:import:users` registered,
   `app:import users` runs `app:import:users`. Use `app:import -- users` to pass
@@ -146,8 +146,8 @@ a separate process.
   It locks per server (semaphore or flock, shared by every project on that
   server); for another store assign `$this->lockFactory = $lockFactory;` in the
   constructor (no promoted property: the trait declares it).
-- A lock resource named `console` (`lock: {resources: {console: ...}}`, e.g. a
-  Redis DSN) is autowired via `setLockFactory()`; a `$this->lockFactory` set
+- A lock resource named `console` (`lock: {console: ...}`, e.g. a
+  Redis DSN; symfony-lock) is autowired via `setLockFactory()`; a `$this->lockFactory` set
   in the constructor wins.
 - Expiring stores (e.g. Redis) release the lock after 300 seconds; pass a TTL
   for longer runs: `$this->lock(null, false, 3600)`.
@@ -156,6 +156,7 @@ a separate process.
   unless a `ConsoleEvents::SIGNAL` listener or the command changes it; under
   systemd, handle SIGTERM or set `SuccessExitStatus=143`. To clean up or stop
   gracefully, implement `SignalableCommandInterface`
+  (`Symfony\Component\Console\Command`; an invokable `#[AsCommand]` class can)
   (`getSubscribedSignals(): array`,
   `handleSignal(int $signal, int|false $previousExitCode = 0): int|false`,
   return `false` to keep running).
