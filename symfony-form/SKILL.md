@@ -63,6 +63,8 @@ return $this->render('signup.html.twig', ['form' => $flow->getStepForm()]);
 - `UrlType`: not setting `default_protocol` is deprecated (`'http'` prepends
   `http://`); `null` keeps the input as typed.
 - Date/time types take `input: 'date_point'`; enum properties guess `EnumType`.
+- Nested options: `$resolver->setOptions('address', function (OptionsResolver $r) {...})`
+  (not `setDefault()` with that closure, deprecated).
 - `sanitize_html` on text fields: symfony-html-sanitizer.
 
 https://symfony.com/doc/7.4/forms.html
