@@ -46,7 +46,8 @@ final class ExportOrdersCommand
 - An option must have a default. `bool = false` is a flag; `bool = true` or
   `?bool = null` is negatable (`--x`/`--no-x`); a nullable option must default
   to `null`; `string|bool $x = false` (also `int|bool`, `float|bool`) takes an
-  optional value (`--x` gives `true`).
+  optional value (`--x` gives `true`). A variadic parameter (`string ...$ids`,
+  `Format ...$formats`) acts like an `array` argument or option, with no default.
 - Types: `string`, `int`, `float`, `bool`, `array` and backed enums (invalid
   values fail with the list of valid ones; the cases become completions),
   plus the types of the value resolvers below. Defaults may be objects
