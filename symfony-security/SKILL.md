@@ -89,6 +89,10 @@ public function edit(Post $post): Response
   handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`; set
   `enforce_at_jwt_type: true`, leaving it unset is deprecated),
   `oidc_user_info`, `cas`, `oauth2` (introspection).
+- `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
+  whose `keyset` holds the private key (not `discovery`); options `--firewall`
+  and `--algorithm` (when several), `--issuer`, `--ttl=<seconds>`,
+  `--not-before=<strtotime>`.
 - "Log in with ..." an OpenID Connect provider: the `oidc_login` authenticator
   (`provider_uri`, `client_id`, `client_authentication`, `scope`) with an
   `oidc: ~` user provider.

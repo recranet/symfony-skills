@@ -18,6 +18,9 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
   (`schemaPath:` for an XSD), `Audio` (like `Video`), `Cron` (needs
   dragonmantank/cron-expression).
+- On an SVG, `Image` reads the size from `width`/`height` or `viewBox` and
+  checks only the ratio and `allow*` options; width, height and pixel limits
+  are ignored, and `detectCorrupted` (GD) rejects every SVG.
 - Relative date strings in comparison and `Range` constraints: see
   symfony-clock. `#[UniqueEntity]` and `#[EntityExists]`: see symfony-doctrine.
 - `#[MapRequestPayload]`/`#[MapQueryString]` validate the mapped DTO; see

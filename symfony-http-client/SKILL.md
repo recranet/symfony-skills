@@ -33,6 +33,9 @@ framework:
   to `getContent()`/`toArray()` to handle error statuses yourself.
 - Fetching user-supplied URLs: wrap the client in `NoPrivateNetworkHttpClient`
   (blocks private and local IPs, also on redirects).
+- `http_version: '3.0'` tries HTTP/3 (with fallback) only in `CurlHttpClient`,
+  for `https` URLs without a proxy, with libcurl 7.88+ built with HTTP/3;
+  otherwise it acts as unset.
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
   or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a

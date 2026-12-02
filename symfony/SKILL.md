@@ -71,6 +71,8 @@ third-party library only when none fits, and say so.
   `unserialize(serialize($value))` (`components/var_exporter.html`).
 - Browser tests: JavaScript in a real browser with Panther (`testing/end_to_end.html`);
   other sites with BrowserKit's `HttpBrowser` and DomCrawler instead of Goutte.
+- Runtime: FrankenPHP worker mode works without `runtime/frankenphp-symfony`; a
+  worker restarts after `FRANKENPHP_LOOP_MAX` requests (default 500, 0 never).
 
 ## Controllers and routing
 
@@ -86,7 +88,9 @@ third-party library only when none fits, and say so.
   route config (FrameworkBundle's `TemplateController`/`RedirectController` are
   deprecated).
 - A controller returning `void` answers 204.
-- Read request data from `$request->query`, `->request` (body) or `->attributes`.
+- Read request data from `$request->query`, `->request` (body) or `->attributes`;
+  multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and `->files`.
+- `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - An `int`, `float` or `bool` route argument whose value doesn't convert
   (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
 - `#[MapRequestHeader] string $acceptLanguage` maps the `accept-language` header
@@ -114,8 +118,12 @@ third-party library only when none fits, and say so.
 - Inject tagged services with `#[AutowireIterator('app.handler')]` or
   `#[AutowireLocator]`, indexed and ordered by `#[AsTaggedItem]` on the
   services; default index and priority methods are deprecated.
-- PHP config files return arrays, `return App::config(['framework' => [...]]);`,
-  typed by the generated `config/reference.php`.
+- PHP config files return arrays, `return App::config(['framework' => [...]]);`
+  (`Routes::config([...])` in `config/routes.php`), typed by the generated
+  `config/reference.php`.
+- The `App\` resource needs no `exclude:` for Doctrine entities, enums,
+  `#[AsMessage]` messages, attribute classes, constraints or test cases:
+  autoconfiguration keeps them out of the container.
 - Put per-environment config in a `when@<env>` block in the package's file,
   not in `config/packages/<env>/`.
 - Component bundles (registered when installed) own their root config keys
