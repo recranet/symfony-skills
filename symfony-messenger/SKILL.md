@@ -96,6 +96,10 @@ side effects by invoking it directly with a constructed message.
   `RunCommandMessage`, `RunProcessMessage`, `ServiceCallMessage` and
   `RedispatchMessage` sign by default, so changing `kernel.secret` breaks
   their pending messages.
+- Per-message AMQP priority: `new AmqpPriorityStamp(5)` (namespace
+  `Symfony\Component\Messenger\Bridge\Amqp\Transport`; the docs'
+  `Stamp\PriorityStamp` does not exist). The queue needs
+  `arguments: { x-max-priority: N }`, which RabbitMQ can't add to an existing queue.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
 https://symfony.com/doc/8.1/messenger.html
