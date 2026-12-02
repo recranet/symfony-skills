@@ -77,9 +77,9 @@ third-party library only when none fits, and say so.
 - `'_query' => ['sort' => 'date']` among the parameters of `generateUrl()` or
   `path()` always goes to the query string, also when a key matches a route
   parameter.
-- Read request data from `$request->query`, `->request` (body) or `->attributes`;
-  on PHP 8.4, multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and
-  `->files`.
+- Read request data from `$request->query`, `->request` (body) or `->attributes`
+  (not `$request->get()`, deprecated); on PHP 8.4, multipart PUT/PATCH/DELETE/QUERY
+  bodies also fill `->request` and `->files`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - Controllers that don't extend `AbstractController` take its helpers from
   `ControllerHelper`: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
@@ -95,7 +95,8 @@ third-party library only when none fits, and say so.
   uses the parameter name) rather than by the parameter name alone.
 - Inject tagged services with `#[AutowireIterator('app.handler')]` or
   `#[AutowireLocator]`, indexed and ordered by `#[AsTaggedItem]` on the
-  services; `#[TaggedIterator]` and `#[TaggedLocator]` are deprecated.
+  services; `#[TaggedIterator]`, `#[TaggedLocator]` and YAML `!tagged` (use
+  `!tagged_iterator`) are deprecated.
 - PHP config files return arrays, `return App::config(['framework' => [...]]);`
   (`Routes::config([...])` in `config/routes.php`), typed by the generated
   `config/reference.php`.
@@ -104,8 +105,10 @@ third-party library only when none fits, and say so.
   autoconfiguration keeps them out of the container.
 - Put per-environment config in a `when@<env>` block in the package's file,
   not in `config/packages/<env>/`.
-- XML config and the fluent config builders
-  (`static function (FrameworkConfig $framework)`) are deprecated.
+- XML config, including imports of the Symfony bundles'
+  `Resources/config/routing/*.xml` (import the `.php` files), and the fluent
+  config builders (`static function (FrameworkConfig $framework)`) are
+  deprecated.
 - URLs generated outside a request (commands, workers) take their host from
   `framework.router.default_uri`.
 
