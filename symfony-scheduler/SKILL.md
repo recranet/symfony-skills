@@ -103,6 +103,6 @@ final class DefaultSchedule implements ScheduleProviderInterface
   swallows the error.
 - `new ExcludeTimeOfDayTrigger($inner, '23:00', '04:00', ?$timezone)` skips the same
   window every day (it may span midnight).
-- `debug:scheduler` lists the next runs.
+- `debug:scheduler` lists the next runs (`--sort` orders them by date).
 
 https://symfony.com/doc/8.2/scheduler.html

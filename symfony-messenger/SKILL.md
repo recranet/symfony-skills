@@ -125,6 +125,10 @@ side effects by invoking it directly with a constructed message.
   to a signing transport.
 - `framework.messenger` is an alias of the `messenger` root key
   (MessengerBundle, shipped by symfony/messenger).
+- Per-message AMQP priority: `new AmqpPriorityStamp(5)` (namespace
+  `Symfony\Component\Messenger\Bridge\Amqp\Transport`; the docs'
+  `Stamp\PriorityStamp` does not exist). The queue needs
+  `arguments: { x-max-priority: N }`, which RabbitMQ can't add to an existing queue.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
 https://symfony.com/doc/8.2/messenger.html

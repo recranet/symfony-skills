@@ -72,7 +72,8 @@ third-party library only when none fits, and say so.
 - Browser tests: JavaScript in a real browser with Panther (`testing/end_to_end.html`);
   other sites with BrowserKit's `HttpBrowser` and DomCrawler instead of Goutte.
 - Runtime: FrankenPHP worker mode works without `runtime/frankenphp-symfony`; a
-  worker restarts after `FRANKENPHP_LOOP_MAX` requests (default 500, 0 never).
+  worker restarts after `FRANKENPHP_LOOP_MAX` requests (default 500, 0 never);
+  `FRANKENPHP_RESET_KERNEL=1` gives each request a fresh kernel clone.
 
 ## Controllers and routing
 
@@ -90,6 +91,8 @@ third-party library only when none fits, and say so.
 - A controller returning `void` answers 204.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`;
   multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and `->files`.
+  `getInt()`/`getBoolean()` throw on a value that doesn't convert (`?page=abc`):
+  400 on `query`, `request` and `cookies`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - An `int`, `float` or `bool` route argument whose value doesn't convert
   (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
@@ -104,7 +107,8 @@ third-party library only when none fits, and say so.
   expiration is deprecated unless `framework.uri_signer.expiration` sets a
   default; in Twig `url('route', {...})|sign_url`.
 - `#[Cache]` (HttpKernel) sets HTTP cache headers; `etag:`, `lastModified:` and
-  `if:` take expressions or closures over the controller arguments.
+  `if:` take expressions or closures (PHP 8.5)
+  `static fn (array $args, Request $request, ?object $controller)`.
 - After changing an object read from the session, `$session->set()` it again;
   in-place changes saved without `set()` are deprecated
   (`framework.session.isolate_attributes: true` hands out copies).
@@ -138,6 +142,8 @@ third-party library only when none fits, and say so.
 - URLs generated outside a request (commands, workers) take their host from
   `framework.router.default_uri` (the `router.request_context.host` and `scheme`
   parameters are deprecated).
+- Env var names from the real environment may contain dots
+  (`'%env(DATABASE.PRIMARY.URL)%'`); `.env` files can't define them.
 
 ## Events
 

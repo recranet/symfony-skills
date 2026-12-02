@@ -96,4 +96,7 @@ message while one with the same key is queued or being handled (3rd argument
 serialize keys for an async transport: flock, semaphore, PostgreSQL/MySQL
 advisory and ZooKeeper throw `UnserializableKeyException`.
 
+A message that fails for good releases its key; during retries the key stays
+held until the TTL expires.
+
 https://symfony.com/doc/8.2/lock.html
