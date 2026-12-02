@@ -25,10 +25,19 @@ description: Send email with symfony/mailer - Email and TemplatedEmail, transpor
   `select`) and `smime_signer` under `framework.mailer` sign every message;
   API providers usually DKIM-sign themselves. `smime_encrypter` (with a
   `repository` service or a `certificates` map) only encrypts emails carrying an `X-SMime-Encrypt`
-  header, and sends unencrypted if any recipient lacks a certificate.
-  Set `smime_encrypter.on_missing_certificate` to `fail`, `encrypt` or `skip`
-  (per email: `X-SMime-Encrypt` header); the default `send_unencrypted` is
-  deprecated.
+  header. When a recipient lacks a certificate, `on_missing_certificate`
+  decides: `fail`, `encrypt` or `skip` (per email: the `X-SMime-Encrypt`
+  value); the default `send_unencrypted` is deprecated. `encrypt_for_sender:
+  true` also encrypts for the sender.
+- PGP/MIME (experimental; needs the `gpg` binary and symfony/process):
+  `pgp_signer` (`secret_key`, `passphrase`) and `pgp_encrypter` (`keys` map or
+  `repository` service) only act on emails with an `X-Pgp-Sign` /
+  `X-Pgp-Encrypt` header. `pgp_encrypter` takes `on_missing_key` (`fail` by
+  default, `encrypt`, `skip`; never sends unencrypted) and `encrypt_for_sender`.
+- Address groups (`Symfony\Component\Mime\Group`):
+  `$email->getHeaders()->addMailboxListHeader('To', [new Group('undisclosed-recipients')])`
+  gives a Bcc-only email `To: undisclosed-recipients:;`. A later `to()`
+  replaces the header, `addTo()` keeps it.
 - Pick a transport per email with
   `$email->getHeaders()->addTextHeader('X-Transport', 'newsletter')` (a key of
   `framework.mailer.transports`; the first is the default). The header is
@@ -71,6 +80,8 @@ description: Send email with symfony/mailer - Email and TemplatedEmail, transpor
   `gmail+api://SERVICE-ACCOUNT:PRIVATE-KEY@default?user=USER-EMAIL` (service
   account with domain-wide delegation, base64 PEM key; always sends as
   `USER-EMAIL`).
+- AhaSend: `ahasend+api://KEY:ACCOUNT_ID@default` (v2 API); without
+  `ACCOUNT_ID` it uses the deprecated v1 API.
 - URL-encode special characters in user and password.
 
 https://symfony.com/doc/8.2/mailer.html
