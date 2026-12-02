@@ -43,10 +43,13 @@ abstract class VendorProductSerialization
   `PartialDenormalizationException` with all type errors (`getErrors()`).
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws.
+- `CsvEncoder` has no escape character: `csv_escape_char` and
+  `withEscapeChar()` are deprecated.
 - Custom (de)normalizers read property types with
   `PropertyTypeExtractorInterface::getType()`, a `Symfony\Component\TypeInfo\Type`
   (`symfony-type-info`); `getTypes()` is deprecated.
-- A custom name converter implements `NameConverterInterface` with the full
+- A custom name converter implements `NameConverterInterface` (not
+  `AdvancedNameConverterInterface`, deprecated) with the full
   `normalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = [])`
   signature (same for `denormalize()`).
 
@@ -64,6 +67,8 @@ framework:
 Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
+
+Set `framework.profiler.collect_serializer_data: true` (`false` is deprecated).
 
 ## Controllers
 
