@@ -86,5 +86,8 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 - The LineNotify bridge is deprecated (LINE Notify was shut down): use LINE
   Bot, `linebot://TOKEN@default?receiver=RECEIVER`; `LineBotOptions`
   overrides the recipient per message.
+- Novu sends only `PushMessage`s and needs `NovuOptions`, built in
+  `asPushMessage()`; overrides and context go there (`overrides:`, `context:`).
+  `NovuSubscriberRecipient`'s `$overrides` and `getOverrides()` are deprecated.
 
 https://symfony.com/doc/8.2/notifier.html
