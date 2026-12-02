@@ -53,7 +53,9 @@ public function __construct(
   (`defaultAction()`); no config key.
 - `allowElement('a', ['title'])` / `allow_elements: { a: ['title'] }` replaces
   the element's attribute list: after safe elements, `a` loses `href`. `'*'`
-  is every W3C-known attribute, unsafe ones (`class`, `style`) included.
+  is every W3C-known attribute, unsafe ones (`class`, `style`) included, but
+  never `srcdoc`: add it with `allowAttribute('srcdoc', 'iframe')`, always with
+  `forceAttribute('iframe', 'sandbox', '')`.
   `allowAttribute('class', ['p'])` / `allow_attributes` is subtractive: it
   also removes the attribute from every other allowed element.
 - URL defaults: link schemes `http`, `https`, `mailto`, `tel`; media schemes
