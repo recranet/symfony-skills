@@ -38,6 +38,9 @@ try {
   directories of the same app don't see each other's locks; through an env var
   (`LOCK_DSN=flock`) they are not scoped and every app on the server shares
   their lock names: write `flock`/`semaphore` literally, or prefix the names.
+- `flock+remove` (or `flock+remove:///dir`) deletes the lock file when an
+  exclusive lock is released, for many distinct keys. Every process on that
+  directory must use it, or two can hold the same lock.
 
 ## Configuration
 
@@ -61,6 +64,8 @@ framework:
 - `{service_id: <conn>, advisory: true}` gives PostgreSQL/MySQL advisory locks
   on that connection. They vanish with the session (reconnect, idle timeout,
   `doctrine_close_connection`), so give locks their own DBAL connection.
+  Without the bundle: `StoreFactory::createStore($connection, true)`; pass
+  `true` positionally, a named `advisory:` throws (the parameter is undeclared).
 - Inject a named factory with `#[Target('invoice')] LockFactory $lockFactory`;
   matching by parameter name alone (`$invoiceLockFactory`) is deprecated.
 - `LockableTrait` for commands: see symfony-console.
