@@ -72,6 +72,8 @@ Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
 
+Set `framework.profiler.collect_serializer_data: true` (`false` is deprecated).
+
 ## Controllers
 
 - `#[MapRequestPayload] CreateOrder $dto` / `#[MapQueryString] Filters $f`:

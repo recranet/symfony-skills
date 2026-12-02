@@ -29,6 +29,7 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   run.
 - `#[Assert\Valid(groups: [...])]` validates the nested object in only those
   groups, even when `Default` is validated too.
+- `framework.validation.cache` is deprecated and has no effect: remove it.
 
 ## Custom constraint
 
@@ -50,7 +51,8 @@ final class AllowedCountry extends Constraint
 ```
 
 - Options are constructor properties; a required option is a constructor
-  argument without default.
+  argument without default. A `Composite` subclass must assign the property its
+  `getCompositeOption()` names before `parent::__construct()` (promote it).
 - The validator extends `ConstraintValidator` and implements `validate()`;
   overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
   call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.

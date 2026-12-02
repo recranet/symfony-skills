@@ -33,6 +33,8 @@ database schema in symfony-doctrine.
 - Keep the recipe's `when@test` block under `security.password_hashers`
   (`cost: 4`, `time_cost: 3`, `memory_cost: 10`), or every hash slows the
   suite down.
+- `$client->useHtml5Parser()` and `new Crawler(useHtml5Parser: false)` are
+  deprecated (PHP 8.4+): keep the default HTML5 parsing.
 
 ## State between tests
 
