@@ -81,8 +81,7 @@ third-party library only when none fits, and say so.
   `path()` always goes to the query string, also when a key matches a route
   parameter.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`;
-  on PHP 8.4, multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and
-  `->files`.
+  multipart PUT/PATCH/DELETE/QUERY bodies also fill `->request` and `->files`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - An `int`, `float` or `bool` route argument whose value doesn't convert
   (`/posts/abc` for `int $id`) answers 404 instead of a TypeError.
