@@ -18,6 +18,8 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
   `SymfonyStyle`, `Cursor`, `Application` and parameters mapped with
   `#[Argument]`, `#[Option]` or `#[MapInput]`; any other type throws
   "Unsupported type". Inject services in the constructor.
+- A `setCode()` closure with untyped parameters or a non-`int` return (`: void`)
+  is deprecated: type them and return an `int`.
 - Never `exit()`: return the exit code.
 
 ## Input
