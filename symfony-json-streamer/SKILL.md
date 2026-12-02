@@ -81,9 +81,10 @@ readonly/constructor DTOs.
   type, so declare it.
 - A transformer service implements
   `Transformer\PropertyValueTransformerInterface` (`transform()`, static
-  `getStreamValueType()` for the JSON-side type); it is autoconfigured and
-  referenced by its class name. `ValueTransformer\ValueTransformerInterface`
-  is deprecated.
+  `getStreamValueType()` for the JSON-side type); it is autoconfigured (tag
+  `json_streamer.property_value_transformer`) and referenced by its class
+  name. `ValueTransformer\ValueTransformerInterface` and the
+  `json_streamer.value_transformer` tag are deprecated.
 - A `Transformer\ValueObjectTransformerInterface` service (`transform()` to a
   scalar, `reverseTransform()`, static `getStreamValueType()` and
   `getValueObjectClassName()`) is autoconfigured and applies to every value of
