@@ -20,7 +20,8 @@ key_management:
 ```
 
 DSNs: `aws-kms://default?region=eu-west-1` (no credentials: async-aws chain),
-`sodium://?keys[app-key]=<base64url of 32 bytes>`, `sodium+dir:///etc/kms?ext=.bin`,
+`sodium://?keys[app-key]=<base64url of 32 bytes>` (the user generates the key and stores the
+DSN with `secrets:set`; never print it), `sodium+dir:///etc/kms?ext=.bin`,
 `service://<id>` (not from an env var); others: see the clients docs. Percent-encode `/` in
 secrets.
 
@@ -46,10 +47,12 @@ secrets.
   are refused unless `read_self_contained: true`.
 - `key-management:rewrap-data-keys [--to= --key-id= --from= --dry-run]` moves the store rows to
   another master key or client (`client` or `allowed_clients`); resumable, payloads untouched.
+  Run it with `--dry-run -v` first (lists the rows, unwraps nothing) and for real only once the
+  user confirms.
 - Rows are signed with `secret` (default `%kernel.secret%`): changing `kernel.secret` makes
   every stored key unreadable. Rotate as `secret: [new, old]`, rewrap, drop the old.
-- `bind_wrapping_context: true` is irreversible; existing keys fail until
-  `rewrap-data-keys --accept-unbound` runs; needs a backend that authenticates AAD (not
+- `bind_wrapping_context: true` is irreversible (set it only when the user asks); existing keys
+  fail until `rewrap-data-keys --accept-unbound` runs (same dry run and confirmation); needs a backend that authenticates AAD (not
   sealed box, Azure non-GCM, Vault non-derived keys).
 
 ## Doctrine columns
@@ -71,8 +74,10 @@ private ?string $emailIndex = null;
 - Key and wrapped type name are authenticated: changing either needs a data rewrite. Existing
   rows are not encrypted by adding `#[Encrypted]`; migrate them or reads fail.
 - Not searchable. Blind index: a `BlindIndex` service with `$kms`,
-  `$wrappedKey: Ciphertext(<wrapped>, <key_id>)` (both from
-  `key-management:generate-data-key`, which also prints the plaintext: don't keep it) and
+  `$wrappedKey: Ciphertext(<wrapped, base64-decoded: '%env(base64:BLIND_INDEX_WRAPPED)%'>,
+  <key_id>)` from `key-management:generate-data-key alias/app-key | jq '{key_id, wrapped}'`
+  (the command also prints the plaintext key; the filter keeps it out of the output; no
+  `--aad`, the index unwraps without one) and
   `$projection` (`Email`, `EmailDomain`, `Verbatim`), tagged `key_management.blind_index` with
   `index: user-email`. ORM flushes fill the column; query
   `findOneBy(['emailIndex' => $index->of($email)])`. Backfill existing rows; DBAL writes and
@@ -82,7 +87,8 @@ private ?string $emailIndex = null;
 
 ## Commands, tests, safety
 
-- `key-management:encrypt|decrypt` read stdin, self-contained envelopes only.
+- `key-management:encrypt|decrypt` read stdin, self-contained envelopes only; `decrypt`
+  prints plaintext: redirect it to a file instead of reading it.
 - Tests: `Test\InMemoryKms`, `new StoredEnvelopeEncrypter(new Test\InMemoryDataKeyStore())`,
   `Test\SwitchableKms` (`->down = true`); app tests use a `sodium://` DSN.
 - Losing the master key, a store `secret` or the only member wrapping a frame loses the data.
