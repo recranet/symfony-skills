@@ -46,4 +46,8 @@ is `instanceof CollectionType`, class checks are `isIdentifiedBy(Foo::class)`.
 A custom `PropertyTypeExtractorInterface` implements both `getTypes()` and
 `getType()`.
 
+Set `framework.property_info.with_constructor_extractor` explicitly (unset
+means `false` and is deprecated); `true`, the 8.0 default, also reads types
+from constructor parameters.
+
 https://symfony.com/doc/7.4/components/type_info.html
