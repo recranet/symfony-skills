@@ -11,9 +11,10 @@ description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait,
   (`use function Symfony\Component\Clock\now;`). Never `new \DateTimeImmutable()`,
   `time()` or `date()` for the current time, and never inject a fixed date.
 - The `clock` service is a `Clock` that delegates to the global clock
-  (`Clock::get()`, a `NativeClock` unless replaced). `now()` and
-  `new DatePoint()` read the same global clock, so mocking it covers all of
-  them; a hand-built `new NativeClock()` is not covered.
+  (`Clock::get()`, a `NativeClock` unless replaced). `now()`,
+  `new DatePoint()` and the `uri_signer` service (signed-URL expiration) read
+  the same global clock, so mocking it covers all of them; a hand-built
+  `new NativeClock()` is not covered.
 - All of these return `DatePoint`: a final `\DateTimeImmutable` subclass (keep
   `\DateTimeImmutable` type hints) that throws `\DateMalformedStringException`
   instead of returning `false`.

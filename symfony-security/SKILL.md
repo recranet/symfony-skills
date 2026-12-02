@@ -82,6 +82,10 @@ public function edit(Post $post): Response
   `stateless: true` firewall, instead of a custom authenticator. Built-in
   handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`),
   `oidc_user_info`, `cas`, `oauth2` (introspection).
+- `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
+  whose `keyset` holds the private key (not `discovery`); options `--firewall`
+  and `--algorithm` (when several), `--issuer`, `--ttl=<seconds>`,
+  `--not-before=<strtotime>`.
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
