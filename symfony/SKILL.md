@@ -55,7 +55,8 @@ third-party library only when none fits, and say so.
   of walking decoded arrays or a JSONPath package (`components/json_path.html`).
 - Semaphore: `$semaphoreFactory->createSemaphore('pdf-render', 3)` lets at
   most 3 processes in at once, instead of counting in Redis
-  (`components/semaphore.html`).
+  (`components/semaphore.html`). `SemaphoreFactory` exists only once
+  `framework.semaphore` has a store (`'%env(SEMAPHORE_DSN)%'`, e.g. Redis).
 - ExpressionLanguage for user-defined rules instead of `eval()`; Mime's
   `MimeTypesInterface::guessMimeType()` instead of `finfo`; Intl's `Countries`,
   `Currencies`, `Languages`, `Timezones` instead of hard-coded lists.
@@ -84,9 +85,11 @@ third-party library only when none fits, and say so.
   `cookies`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - Controllers that don't extend `AbstractController` take its helpers from
-  `ControllerHelper`: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
-- Signed URLs: `$uriSigner->sign($url, $expiration)`, and `#[IsSignatureValid]`
-  on an action or controller class (`methods:` to limit it) rejects unsigned or
+  `ControllerHelper` (`Symfony\Bundle\FrameworkBundle\Controller`) through constructor
+  parameters: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
+- Signed URLs: `$uriSigner->sign($url, $expiration)` (a `\DateInterval`, a
+  `\DateTimeInterface` or an int Unix timestamp, not seconds from now), and
+  `#[IsSignatureValid]` (`Symfony\Component\HttpKernel\Attribute`) on an action or controller class (`methods:` to limit it) rejects unsigned or
   tampered requests with 404 and expired ones with 403.
 - `#[Cache]` (HttpKernel) sets HTTP cache headers; `etag:` and `lastModified:`
   are expressions over the controller arguments.
@@ -101,7 +104,10 @@ third-party library only when none fits, and say so.
   `!tagged_iterator`) are deprecated.
 - PHP config files return arrays, `return App::config(['framework' => [...]]);`
   (`Routes::config([...])` in `config/routes.php`), typed by the generated
-  `config/reference.php`.
+  `config/reference.php`, which declares `App` in
+  `Symfony\Component\DependencyInjection\Loader\Configurator` and `Routes` in
+  `Symfony\Component\Routing\Loader\Configurator`: config files declare that
+  namespace instead of importing.
 - The `App\` resource needs no `exclude:` for Doctrine entities, enums,
   `#[AsMessage]` messages, attribute classes, constraints or test cases:
   autoconfiguration keeps them out of the container.
@@ -117,7 +123,9 @@ third-party library only when none fits, and say so.
 ## Twig and translation
 
 - Twig functions, filters and tests: `#[AsTwigFunction('name')]`,
-  `#[AsTwigFilter]` or `#[AsTwigTest]` on public methods of any service; no
+  `#[AsTwigFilter('name')]` or `#[AsTwigTest('name')]` (Twig's own
+  `Twig\Attribute`; the name is required) on public
+  methods of any service; no
   `AbstractExtension` needed.
 - A `TranslatableMessage` goes through `|trans` or `->trans($translator)`;
   casting it to string is deprecated and returns the untranslated key.

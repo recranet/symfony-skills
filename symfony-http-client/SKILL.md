@@ -5,18 +5,11 @@ description: Outbound HTTP with symfony/http-client - scoped clients, retries, t
 
 # symfony/http-client
 
-```yaml
-framework:
-    http_client:
-        scoped_clients:
-            github.client:
-                base_uri: 'https://api.github.com/'
-                auth_bearer: '%env(GITHUB_TOKEN)%'
-                retry_failed: { max_retries: 3 }
-                rate_limiter: github_api   # a framework.rate_limiter limiter; requires symfony/rate-limiter
-                caching: true              # CachingHttpClient on the cache.http_client pool
-```
-
+- Scoped clients (`framework.http_client.scoped_clients.<name>`) take, besides
+  `base_uri` and `auth_bearer`: `retry_failed: { max_retries: 3 }`,
+  `rate_limiter: <name of a framework.rate_limiter limiter>` (requires
+  symfony/rate-limiter) and `caching: true` (a `CachingHttpClient` on the
+  `cache.http_client` pool).
 - Autowire a scoped client with `#[Target('github.client')]`, or by the
   camelCased full name: `HttpClientInterface $githubClient` (not `$github`).
 - A response whose status is never read throws on destruct for 3xx-5xx
@@ -28,15 +21,16 @@ framework:
   for `https` URLs without a proxy, with libcurl 7.88+ built with HTTP/3 and
   PHP 8.4+ or symfony/polyfill-php84; otherwise it acts as unset.
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
-  or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
+  (`Symfony\Component\HttpClient\Response`) or `new HarFileResponseFactory($harPath)`
+  (`Symfony\Component\HttpClient\Test`)) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a
-  callable service under `when@test`.
+  callable service under `when@test`: `__invoke(string $method, string $url, array $options): ResponseInterface`.
 
 ## Response caching
 
 `caching` (on a scoped client or `default_options`) decorates the client with
-`CachingHttpClient`, an RFC 9111 cache on a tag-aware pool (`cache_pool`,
-default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
+`CachingHttpClient`, an RFC 9111 cache on a tag-aware pool. As a map, `caching: { cache_pool: ...,
+shared: ..., max_ttl: ... }`: `cache_pool` (default `cache.http_client`), `shared` (default `true`), `max_ttl`
 (default `null`, no cap).
 
 - It follows the response's cache headers: only `GET`/`HEAD` without body or

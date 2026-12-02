@@ -5,19 +5,12 @@ description: "Recurring work with symfony/scheduler - #[AsCronTask] and #[AsPeri
 
 # symfony/scheduler
 
-```php
-#[AsPeriodicTask(frequency: '1 hour', schedule: 'feeds', jitter: 60)]
-#[AsCommand('app:feeds:sync')]
-final class SyncFeedsCommand
-{
-    public function __invoke(): int
-    {
-        return Command::SUCCESS;
-    }
-}
-```
-
-- On a service (class, or a method; repeatable) the task is a `ServiceCallMessage`
+- `#[AsPeriodicTask(frequency: '1 hour', schedule: 'feeds', jitter: 60)]` or
+  `#[AsCronTask('0 3 * * *')]` goes on a service or next to `#[AsCommand]` on a
+  command. Attributes (`AsPeriodicTask`, `AsCronTask`, `AsSchedule`) are in
+  `Symfony\Component\Scheduler\Attribute`; `Schedule`, `RecurringMessage` and
+  `ScheduleProviderInterface` in `Symfony\Component\Scheduler`.
+- On a service (class, or a method; repeatable) the task is a `ServiceCallMessage` (`Symfony\Component\Scheduler\Messenger`)
   (`method:`, `arguments:` as named arguments); on a command a `RunCommandMessage`
   (`arguments: 'foo --bar=1'` as a CLI string). Other options: `schedule` (default
   `default`), `jitter` (seconds), `timezone` (cron), `from`/`until` (periodic),
@@ -38,21 +31,15 @@ final class SyncFeedsCommand
 
 ## Schedule providers
 
-```php
-#[AsSchedule('default')]
-final class DefaultSchedule implements ScheduleProviderInterface
-{
-    // ...
-    public function getSchedule(): Schedule
-    {
-        return $this->schedule ??= (new Schedule())
-            ->add(RecurringMessage::cron('0 3 * * *', new GenerateDailyReport()))
-            ->stateful($this->cache)
-            ->processOnlyLastMissedRun(true)
-            ->lock($this->lockFactory->createLock('scheduler_default'));
-    }
-}
-```
+A class with `#[AsSchedule('default')]` implements `ScheduleProviderInterface`;
+`getSchedule()` returns `$this->schedule ??= (new Schedule())->add(RecurringMessage::cron(...))`
+chained with `->stateful($cache)` (any `Symfony\Contracts\Cache\CacheInterface`,
+e.g. an injected `cache.app`), `->processOnlyLastMissedRun(true)` and
+`->lock($lockFactory->createLock('scheduler_default'))`.
+`RecurringMessage::cron($expression, $message)` and
+`RecurringMessage::every($frequency, $message)` take the message last; for a
+command the message is `new RunCommandMessage('app:x --y=1')`
+(`Symfony\Component\Console\Messenger`).
 
 - One provider per schedule name (a second one throws). Attribute tasks with the same
   schedule name are added to the provider's schedule, so a provider that only sets
@@ -76,5 +63,7 @@ final class DefaultSchedule implements ScheduleProviderInterface
   `PreRunEvent::shouldCancel(true)` skips the message, `FailureEvent::shouldIgnore(true)`
   swallows the error.
 - `debug:scheduler` lists the next runs.
+
+Namespaces: `RedispatchMessage` (`Symfony\Component\Messenger\Message`), `PreRunEvent`, `PostRunEvent`, `FailureEvent` (`Symfony\Component\Scheduler\Event`; the `before()`/`after()`/`onFailure()` listener receives one).
 
 https://symfony.com/doc/7.4/scheduler.html

@@ -5,10 +5,14 @@ description: State machines and workflows with symfony/workflow - places, transi
 
 # symfony/workflow
 
+- Each workflow under `framework.workflows.<name>` needs `supports: [App\Entity\Order]`
+  and `marking_store: { type: method, property: status }`; `method` reads a
+  public `getStatus()`/`setStatus()` when present, else the public property.
 - `type` defaults to `state_machine` (one current place). A `workflow` marks
   several places at once; its marking property holds `['place' => tokenCount]`.
 - `places` may be left out (taken from the transitions), or be
-  `'App\Enum\OrderStatus::*'` (a `FQCN::glob` over constants or enum cases).
+  `'App\Enum\OrderStatus::*'` (a `FQCN::glob` over constants or enum cases;
+  backed-enum cases give their backing values, like `!php/enum` below).
 - Autowire with `#[Target('order')] WorkflowInterface $workflow`; the
   parameter name `$orderStateMachine` (`$orderWorkflow` for a `workflow`) also
   matches.
@@ -20,18 +24,9 @@ description: State machines and workflows with symfony/workflow - places, transi
 
 ## Backed-enum places
 
-```yaml
-framework:
-    workflows:
-        order:
-            initial_marking: !php/enum App\Enum\OrderStatus::Cart
-            places: !php/enum App\Enum\OrderStatus
-            transitions:
-                pay:
-                    from: !php/enum App\Enum\OrderStatus::Placed
-                    to: !php/enum App\Enum\OrderStatus::Paid
-```
-
+- `places: !php/enum App\Enum\OrderStatus` takes every case;
+  `initial_marking`, `from` and `to` take a case
+  (`!php/enum App\Enum\OrderStatus::Paid`) or a list of cases.
 - Places are the backing values; transition names stay strings.
 - In a state machine the marking property may be typed with the enum (a public
   `OrderStatus $status`, or a setter whose first parameter is `OrderStatus`):
@@ -51,7 +46,8 @@ join: {from: [{place: leg_created, weight: 4}, top_created], to: finished}
 
 ## Guards and listeners
 
-- `#[AsGuardListener(workflow: 'order', transition: 'ship')]` on a method
+- `#[AsGuardListener(workflow: 'order', transition: 'ship')]`
+  (`Symfony\Component\Workflow\Attribute`) on a method
   taking `GuardEvent`, block with `$event->setBlocked(true, 'reason')`;
   likewise `AsTransitionListener`, `AsCompletedListener`, `AsAnnounceListener`
   (`transition:`) and `AsLeaveListener`, `AsEnterListener`, `AsEnteredListener`

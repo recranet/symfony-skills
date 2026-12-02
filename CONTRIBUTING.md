@@ -89,7 +89,18 @@ Drop:
   motivation and tutorials
 - examples that only show the obvious API
 
-Use terse bullets and short code blocks. Each skill needs one docs link for its branch
+Use terse bullets. Code blocks cost tokens on every load, so prose is the default:
+
+- Name an attribute, option, method or config key inline in a bullet, with its arguments
+  when they matter (`#[Map(target: 'email')]`, `processOnlyLastMissedRun(true)`).
+- Use a block only when a sentence can't carry the shape and Claude would otherwise get it
+  wrong: a non-obvious multi-line pattern, a house convention, or a file Claude must write
+  verbatim.
+- A block holds only the lines that make the point: no imports, class shells,
+  constructors, return statements or other boilerplate Claude writes anyway, and no lines
+  that repeat a bullet.
+
+Each skill needs one docs link for its branch
 (`https://symfony.com/doc/<version>/...`). Verify every non-obvious claim against the docs
 and source for that exact version. Remove contradictions between skills, between a skill
 and the hub `symfony/` skill, and between branches. A topic has one owning skill; other

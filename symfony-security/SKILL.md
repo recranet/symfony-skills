@@ -7,28 +7,10 @@ description: "Symfony security - firewalls, authenticators, access tokens, voter
 
 ## Voters
 
-```php
-final class PostVoter extends Voter
-{
-    protected function supports(string $attribute, mixed $subject): bool
-    {
-        return 'POST_EDIT' === $attribute && $subject instanceof Post;
-    }
-
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
-    {
-        if ($token->getUser() === $subject->getAuthor()) {
-            return true;
-        }
-        $vote?->addReason('Only the author can edit this post.');
-
-        return false;
-    }
-}
-```
-
-- Declare `?Vote $vote = null` on `voteOnAttribute()` (and on
-  `VoterInterface::vote()`). Reasons end up in logs, on the exception page and
+- Declare `?Vote $vote = null`
+  (`Symfony\Component\Security\Core\Authorization\Voter\Vote`) as the last
+  parameter of `voteOnAttribute()` (and of `VoterInterface::vote()`) and explain a denial with
+  `$vote?->addReason('Only the author can edit this post.')`. Reasons end up in logs, on the exception page and
   in `AccessDecision::getMessage()`; `$vote->extraData[...]` carries any data.
 - `Security::getAccessDecision($attribute, $subject)` and
   `getAccessDecisionForUser($user, ...)` return an `AccessDecision`
@@ -40,16 +22,14 @@ final class PostVoter extends Voter
 
 ## Controllers
 
-```php
-#[IsGranted('ROLE_ADMIN', methods: ['POST', 'DELETE'])]
-#[IsGranted('POST_EDIT', subject: 'post')]
-public function edit(Post $post): Response
-```
-
-- Repeatable; on the class it applies to every action. `methods:` limits the
+- `#[IsGranted('POST_EDIT', subject: 'post')]`
+  (`Symfony\Component\Security\Http\Attribute\IsGranted`) passes the `$post` argument as
+  subject. Repeatable; on the class it applies to every action. `methods:` limits the
   check to those HTTP methods (`GET` includes `HEAD`).
 - `#[IsGranted]` is not final: extend it to preset a check
-  (`class IsAdmin extends IsGranted`, calling `parent::__construct('ROLE_ADMIN')`).
+  (`class IsAdmin extends IsGranted`, calling `parent::__construct('ROLE_ADMIN')`);
+  the subclass repeats `#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]`,
+  which PHP does not inherit.
 - Closures (PHP 8.5): `#[IsGranted(static fn (IsGrantedContext $context, mixed
   $subject): bool => $context->user === $subject->getAuthor(), subject: 'post')]`.
   `IsGrantedContext` has `token`, `user`, `isGranted()`, `isAuthenticated*()`,
@@ -73,10 +53,11 @@ public function edit(Post $post): Response
 ## Authentication
 
 - API tokens: use the `access_token` authenticator with a `token_handler`
-  service implementing `AccessTokenHandlerInterface::getUserBadgeFrom(string
+  service implementing `Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface::getUserBadgeFrom(string
   $accessToken): UserBadge` (reads `Authorization: Bearer` by default) on a
   `stateless: true` firewall, instead of a custom authenticator. Built-in
-  handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`;
+  handlers, under `firewalls.<name>.access_token.token_handler`: `oidc` (`audience`, `issuers: [...]`, `claim`, `algorithms: [...]`, and
+  `keyset` (a JSON-encoded JWK Set) or `discovery: { base_uri: [...], cache: { id: <pool> } }`;
   `algorithm`/`key` are deprecated), `oidc_user_info`, `cas`, `oauth2`
   (introspection).
 - `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
@@ -87,7 +68,7 @@ public function edit(Post $post): Response
   mb_strtolower($id))` normalizes the identifier lazily, before the user loader
   and login throttling use it. An empty identifier is deprecated: throw
   `CustomUserMessageAuthenticationException` for a blank field instead.
-- `expose_security_errors`: `none` (default, hides unknown users and account
+- `security.expose_security_errors` (top level): `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
   `hide_user_not_found` is deprecated (`true` = `none`, `false` = `all`).
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.
@@ -118,5 +99,7 @@ public function __serialize(): array
   sets `submit`, `authenticate`, `logout`) are checked against the
   `Origin`/`Referer`/`Sec-Fetch-Site` headers, without the session; behind a
   reverse proxy configure trusted proxies. Other ids use the session.
+
+Namespaces: `IsGrantedContext`, `IsCsrfTokenValid` (`Symfony\Component\Security\Http\Attribute`), `AccessDecision` (`Symfony\Component\Security\Core\Authorization`).
 
 https://symfony.com/doc/7.4/security.html

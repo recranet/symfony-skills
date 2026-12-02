@@ -5,33 +5,13 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
 
 # symfony/rate-limiter
 
-```yaml
-framework:
-    rate_limiter:
-        anonymous_api:
-            policy: 'fixed_window'   # sliding_window, token_bucket, compound, no_limit
-            limit: 100
-            interval: '60 minutes'
-        api_burst:
-            policy: 'token_bucket'
-            limit: 60                # bucket size, i.e. the largest burst
-            rate: { interval: '1 second', amount: 1 }
-        contact_form:
-            policy: 'compound'
-            limiters: [two_per_minute, five_per_hour]
-```
-
-```php
-public function __construct(
-    #[Target('anonymous_api')] private RateLimiterFactoryInterface $limiter,
-) {}
-
-$limit = $this->limiter->create($request->getClientIp())->consume();
-if (!$limit->isAccepted()) {
-    // $limit->getRetryAfter(), $limit->getRemainingTokens()
-}
-```
-
+- Limiters live under `framework.rate_limiter.<name>` with `policy`
+  (`fixed_window`, `sliding_window`, `token_bucket`, `compound`, `no_limit`),
+  `limit` and `interval`. `token_bucket` takes `limit` (bucket size, the largest
+  burst) and `rate: { interval: '1 second', amount: 1 }`; `compound` takes
+  `limiters: [other, names]`.
+- `$limiter->create($key)->consume()` returns a `RateLimit`: `isAccepted()`,
+  `getRetryAfter()`, `getRemainingTokens()`.
 - Type `RateLimiterFactoryInterface` with `#[Target('<limiter name>')]`, or name
   the parameter `$<camelCased name>Limiter`. The `RateLimiterFactory` autowiring
   aliases are deprecated.
@@ -52,23 +32,20 @@ if (!$limit->isAccepted()) {
   Compound limiters throw `ReserveNotSupportedException` on `reserve()`.
 - `consume()->ensureAccepted()` throws `RateLimitExceededException`.
 - Outbound: a scoped HTTP client's (see symfony-http-client) and a Messenger
-  transport's `rate_limiter: <name>` option.
+  transport's `rate_limiter: <name>` (on the transport, next to `dsn`, not in
+  its `options`).
 
 ## Login throttling
 
-```yaml
-security:
-    firewalls:
-        main:
-            login_throttling:
-                max_attempts: 5        # default 5
-                interval: '15 minutes' # default '1 minute'
-```
-
+- `security.firewalls.<name>.login_throttling` with `max_attempts` (default 5)
+  and `interval` (default `'1 minute'`).
 - Needs symfony/rate-limiter. The default limiter combines two fixed windows:
   `max_attempts` per username and IP, and `5 * max_attempts` per IP.
 - `cache_pool` (default `cache.rate_limiter`), `storage_service` and
   `lock_factory` tune its storage; `limiter` takes a custom
-  `RequestRateLimiterInterface` service instead.
+  `Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface` service
+  instead (`consume(Request $request): RateLimit`, `reset(Request $request): void`;
+  extend `AbstractRequestRateLimiter` there and implement
+  `protected function getLimiters(Request $request): array` of `LimiterInterface`).
 
 https://symfony.com/doc/7.4/rate_limiter.html

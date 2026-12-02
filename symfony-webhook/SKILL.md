@@ -20,46 +20,45 @@ framework:
             acme:                       # URL /webhook/acme and consumer name
                 service: App\Webhook\AcmeRequestParser
                 secret: '%env(ACME_WEBHOOK_SECRET)%'
-    messenger:
-        routing:
-            Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage: async
-            Symfony\Component\Webhook\Messenger\SendWebhookMessage: async
 ```
+
+Route `Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage` and
+`Symfony\Component\Webhook\Messenger\SendWebhookMessage` to an async transport
+(see symfony-messenger).
+
+A custom parser extends `Symfony\Component\Webhook\Client\AbstractRequestParser`
+(exceptions in `Symfony\Component\Webhook\Exception`, the event is
+`Symfony\Component\RemoteEvent\RemoteEvent`): `getRequestMatcher(): RequestMatcherInterface`
+returns e.g. `new ChainRequestMatcher([new MethodRequestMatcher('POST'), new IsJsonRequestMatcher()])`
+(`ChainRequestMatcher` and `RequestMatcherInterface` in `Symfony\Component\HttpFoundation`,
+the matchers in its `RequestMatcher` namespace),
+and `doParse()` verifies and builds the event:
 
 ```php
-final class AcmeRequestParser extends AbstractRequestParser
+protected function doParse(Request $request, #[\SensitiveParameter] string $secret): RemoteEvent|array|null
 {
-    protected function getRequestMatcher(): RequestMatcherInterface
-    {
-        return new ChainRequestMatcher([new MethodRequestMatcher('POST'), new IsJsonRequestMatcher()]);
+    if (!$secret) {
+        throw new InvalidArgumentException('A non-empty secret is required.');
     }
-
-    protected function doParse(Request $request, #[\SensitiveParameter] string $secret): RemoteEvent
-    {
-        if (!$secret) {
-            throw new InvalidArgumentException('A non-empty secret is required.');
-        }
-        $signature = hash_hmac('sha256', $request->getContent(), $secret);
-        if (!hash_equals($signature, $request->headers->get('X-Acme-Signature', ''))) {
-            throw new RejectWebhookException(406, 'Invalid signature.');
-        }
-        $payload = $request->toArray();
-
-        return new RemoteEvent($payload['type'], $payload['id'], $payload);
+    $signature = hash_hmac('sha256', $request->getContent(), $secret);
+    if (!hash_equals($signature, $request->headers->get('X-Acme-Signature', ''))) {
+        throw new RejectWebhookException(406, 'Invalid signature.');
     }
-}
+    $payload = $request->toArray();
 
-#[AsRemoteEventConsumer('acme')]
-final class AcmeConsumer implements ConsumerInterface
-{
-    public function consume(RemoteEvent $event): void {}
+    return new RemoteEvent($payload['type'], $payload['id'], $payload);
 }
 ```
+
+The consumer is `#[AsRemoteEventConsumer('acme')]` implementing
+`ConsumerInterface::consume(RemoteEvent $event): void` (`Symfony\Component\RemoteEvent\Attribute\AsRemoteEventConsumer`,
+`Symfony\Component\RemoteEvent\Consumer\ConsumerInterface`).
 
 ## Receiving
 
 - The routing key must equal the consumer name, else the handler throws.
-- `doParse()` returning `null` or `[]` answers 406, which providers retry: to
+- `doParse()` returns `RemoteEvent|array|null` (an array for several events);
+  `null` or `[]` answers 406, which providers retry: to
   ignore an event, return it and skip it in the consumer.
 - Brevo, Mailjet, Postmark (Basic `user:password`), Sendgrid (base64 public
   key) and Lox24 skip verification with an empty secret; Smsbox has no
@@ -71,22 +70,27 @@ final class AcmeConsumer implements ConsumerInterface
   `getMetadata()`/`getTags()` return the `MetadataHeader`/`TagHeader` values
   of the sent email (not AhaSend or Mailomat; Brevo tags only).
 - `Symfony\Component\Webhook\Test\AbstractRequestParserTestCase` parses each
-  `Fixtures/x.json` and compares it with the event returned by `x.php`.
+  `Fixtures/x.json` (next to the test class) and compares it with the event
+  returned by `x.php`. Implement `createRequestParser(): RequestParserInterface`;
+  override `getSecret()` and `createRequest(string $payload): Request` to sign or
+  shape the request.
 
 ## Sending
 
-```php
-$bus->dispatch(new SendWebhookMessage(
-    new Subscriber($endpoint->getUrl(), $endpoint->getSecret()),
-    new RemoteEvent('order.paid', $deliveryId, ['order' => $order->getId()]),
-));
-```
-
+- Dispatch `new SendWebhookMessage(new Subscriber($url, $secret), new RemoteEvent($name, $id, $payload))`
+  (`Symfony\Component\Webhook\Subscriber`).
 - `webhook.transport` POSTs JSON with `Webhook-Event`, `Webhook-Id` and
   `Webhook-Signature: <algo>=<hex HMAC of name, id and body concatenated>`,
   which the generic parser `webhook.request_parser` verifies.
 - A 3xx-5xx answer throws, so Messenger retries.
 - Customer-supplied URLs: give `webhook.transport` a
-  `NoPrivateNetworkHttpClient` (override its argument 0) against SSRF.
+  `NoPrivateNetworkHttpClient` against SSRF: redefine it in `services.yaml` with
+  `class: Symfony\Component\Webhook\Server\Transport` and all four arguments
+  (`'@app.webhook_client'`, `'@webhook.headers_configurator'`,
+  `'@webhook.body_configurator.json'`, `'@webhook.signer'`), where
+  `app.webhook_client` is a `Symfony\Component\HttpClient\NoPrivateNetworkHttpClient`
+  wrapping `'@http_client'`.
+
+Namespaces: `MailerDeliveryEvent`, `MailerEngagementEvent` (`Symfony\Component\RemoteEvent\Event\Mailer`), `SmsEvent` (`Symfony\Component\RemoteEvent\Event\Sms`).
 
 https://symfony.com/doc/7.4/webhook.html

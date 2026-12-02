@@ -9,30 +9,10 @@ Sanitize on write: the form option on the field that takes the HTML, or the
 sanitizer service before persisting HTML from anywhere else (API, import).
 Store the result and render it with `|raw`; don't sanitize again on read.
 
-```yaml
-framework:
-    html_sanitizer:
-        sanitizers:
-            app.comment_sanitizer:
-                allow_safe_elements: true
-                allowed_link_schemes: ['https', 'mailto']
-                force_attributes:
-                    a: { rel: 'nofollow noopener' }
-                max_input_length: 100000
-```
-
-```php
-$builder->add('body', TextareaType::class, [
-    'sanitize_html' => true,
-    'sanitizer' => 'app.comment_sanitizer',
-]);
-
-public function __construct(
-    #[Target('app.comment_sanitizer')]
-    private HtmlSanitizerInterface $sanitizer,
-) {}
-```
-
+- Named sanitizers go under `framework.html_sanitizer.sanitizers.<name>`
+  (e.g. `allow_safe_elements: true`, `force_attributes: { a: { rel: 'nofollow noopener' } }`).
+- Form field: `'sanitize_html' => true, 'sanitizer' => 'app.comment_sanitizer'`.
+  Service: `#[Target('app.comment_sanitizer')] HtmlSanitizerInterface $sanitizer`.
 - URL keys take `allowed_`: `allowed_link_schemes`, `allowed_link_hosts`,
   `allowed_media_schemes`, `allowed_media_hosts`; the others mirror the
   methods (`allow_relative_links`, `allow_elements`, ...).
@@ -50,7 +30,9 @@ public function __construct(
   injection, click-jacking).
 - `HtmlSanitizerAction::Block` removes unconfigured elements but keeps their
   children; `Allow` keeps them without attributes. PHP only
-  (`defaultAction()`); no config key.
+  (`HtmlSanitizerConfig::defaultAction()`); no config key. A sanitizer built in
+  PHP is a service tagged `html_sanitizer` with `sanitizer: <name>`, which the
+  form `sanitizer` option and `sanitize_html('<name>')` look up.
 - `allowElement('a', ['title'])` / `allow_elements: { a: ['title'] }` replaces
   the element's attribute list: after safe elements, `a` loses `href`. `'*'`
   is every W3C-known attribute, unsafe ones (`class`, `style`) included, but

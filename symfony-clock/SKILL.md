@@ -27,43 +27,33 @@ description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait,
 
 ## Doctrine
 
-`date_point` (datetime), `day_point` (date) and `time_point` (time) store a
-`DatePoint` property. Always set the type: on a bare `#[ORM\Column]` the
-schema tools map a `DatePoint` property as `string`.
-
-```php
-#[ORM\Column(type: 'date_point')]
-private DatePoint $createdAt;
-```
+Entity date properties are `\DateTimeImmutable` on a plain `#[ORM\Column]`
+(symfony-doctrine). Type one `DatePoint` only when it must come back as a
+`DatePoint`, e.g. for comparison constraints that follow the mocked clock.
+`date_point` (datetime), `day_point` (date) and `time_point` (time) store such
+a property. Always set the type
+(`#[ORM\Column(type: 'date_point')]`): on a bare `#[ORM\Column]` the schema
+tools map a `DatePoint` property as `string`.
 
 ## Tests
 
-```php
-use Symfony\Component\Clock\Test\ClockSensitiveTrait;
-
-final class SubscriptionTest extends KernelTestCase
-{
-    use ClockSensitiveTrait;
-
-    public function testExpiry(): void
-    {
-        $clock = self::mockTime('2026-01-01 00:00:00');
-        // ...
-        $clock->sleep(86_400 * 31);
-        $this->assertTrue($subscription->isExpired());
-    }
-}
-```
-
+- `use Symfony\Component\Clock\Test\ClockSensitiveTrait;` in the test class,
+  then `$clock = self::mockTime('2026-01-01 00:00:00');` and
+  `$clock->sleep(86_400 * 31);` to move it.
 - `mockTime()` replaces the global clock with a `MockClock` (also in a plain
-  `TestCase`) and the trait restores it after each test. Without an argument
+  `TestCase`) and the trait restores it after each test. Call it before or
+  after `bootKernel()`: the `clock` service delegates to the global clock
+  either way. Without an argument
   it freezes the current time.
 - `MockClock::sleep()` only moves the clock; `MockClock::modify('+1 month')`
   also works.
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
   timezone; `mockTime('2026-01-01')` uses the default timezone.
 - Code that calls `time()`, `date()` or `strtotime()` itself needs the PHPUnit
-  bridge's `ClockMock` (`#[Group('time-sensitive')]`), which does not follow
+  bridge's `ClockMock` (`#[Group('time-sensitive')]`, active only with the
+  bridge's PHPUnit extension registered: symfony-testing), which does not follow
   `mockTime()`.
+
+Namespaces: `DatePoint`, `ClockAwareTrait`, `MockClock` (`Symfony\Component\Clock`).
 
 https://symfony.com/doc/7.4/components/clock.html

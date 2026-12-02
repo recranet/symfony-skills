@@ -24,54 +24,32 @@ Select IDs only, `clear()` before the loop, load one entity per iteration,
 `clear()` after each iteration.
 
 ```php
-#[AsCommand('app:import-contacts')]
-final class ImportContactsCommand
-{
-    public function __construct(
-        private EntityManagerInterface $em,
-        private ContactRepository $contacts,
-        private ContactImporter $importer,
-    ) {
-    }
+$ids = $this->contacts->createQueryBuilder('c')
+    ->select('c.id')->andWhere('c.archivedAt IS NULL')
+    ->getQuery()->getSingleColumnResult();
+$this->em->clear();
 
-    public function __invoke(SymfonyStyle $io, #[Option] bool $dryRun = false): int
-    {
-        $ids = $this->contacts->createQueryBuilder('c')
-            ->select('c.id')
-            ->andWhere('c.archivedAt IS NULL')
-            ->getQuery()
-            ->getSingleColumnResult();
-
-        $this->em->clear();
-        $io->progressStart(\count($ids));
-
-        foreach ($ids as $id) {
-            // A row deleted since the ID query is skipped.
-            $contact = $this->contacts->find($id);
-
-            if (null !== $contact) {
-                try {
-                    $this->importer->sync($contact);
-                    if (!$dryRun) {
-                        $this->em->flush();
-                    }
-                } catch (ContactImportFailed $e) {
-                    $io->warning(\sprintf('Contact %s failed: %s', $id, $e->getMessage()));
-                }
-            }
-
-            $this->em->clear();
-            $io->progressAdvance();
+foreach ($ids as $id) {
+    // A row deleted since the ID query is skipped.
+    $contact = $this->contacts->find($id);
+    if (null !== $contact) {
+        try {
+            $this->importer->sync($contact);
+            $this->em->flush();
+        } catch (ContactImportFailed $e) {
+            $io->warning(\sprintf('Contact %s failed: %s', $id, $e->getMessage()));
         }
-
-        $io->progressFinish();
-        $io->success(\sprintf('Processed %d contacts.', \count($ids)));
-
-        return Command::SUCCESS;
     }
+    $this->em->clear();
 }
 ```
 
+- The run (each phase, in a command with several) is one transaction: wrap
+  the loop in `$this->em->wrapInTransaction(function () use (...) {...})`. The
+  per-row `flush()` then writes without committing; the commit after the loop
+  is the run's atomic commit, and any other exception rolls it all back. A
+  row skipped by the `catch` never reaches its `flush()`, and the `clear()`
+  drops its changes.
 - Clearing every iteration also bounds each `flush()` to that iteration.
   Without it `flush()` computes change sets for every managed entity (the
   import that starts fast and then crawls, O(n²)), and a row that failed
@@ -89,21 +67,10 @@ final class ImportContactsCommand
 before it. Re-fetch every iteration, always. The usual breakage is a shared
 parent loaded once before the loop: after the first `clear()` it is
 detached, and Doctrine throws `A new entity was found through the
-relationship…` or inserts a duplicate.
-
-```php
-// WRONG: $organization is detached after the first clear().
-$organization = $this->organizations->find($organizationId);
-foreach ($ids as $id) { /* ... */ }
-
-// RIGHT: hold the ID, fetch inside the loop.
-foreach ($ids as $id) {
-    $contact = $this->contacts->find($id);
-    $contact->setOrganization($this->organizations->find($organizationId));
-    $this->em->flush();
-    $this->em->clear();
-}
-```
+relationship…` or inserts a duplicate. Hold the parent's ID outside the loop
+and call `$this->organizations->find($organizationId)` inside it, next to the
+row's own `find()`. The parent must exist, so throw when that `find()` returns
+`null`.
 
 If profiling shows that query hot, use
 `$this->em->getReference(Organization::class, $organizationId)` (no query),
@@ -163,6 +130,10 @@ dispatcher's pending changes too. So dispatch only from points where the
 EntityManager is clean (empty or fully flushed, e.g. after the loop's last
 `flush()` and `clear()`, as the last step before commit). A dirty dispatch point is a bug in the dispatch
 point; fix it there.
+
+The handler keeps what it loads until the dispatch site's next `clear()`, so
+keep memory flat by dispatching one message per chunk of IDs (e.g. 100), each
+followed by `flush()` and `clear()`, never one message with every ID.
 
 **Escape hatch: async on the doctrine transport (transactional outbox).**
 When one side effect gains external I/O (an API call, mail) that must not

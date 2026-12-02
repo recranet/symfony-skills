@@ -17,8 +17,8 @@ messages, never setters".
   site, like `sync://` but invisible in config; a missing routing entry is a
   bug. Mail is a message too: `SendEmailMessage` needs its entry (see
   symfony-mailer).
-- `sync://`: small, local, pure-DB side effects that must commit atomically
-  with their trigger.
+- `sync://` (a transport `sync: 'sync://'`, routed to like any other): small,
+  local, pure-DB side effects that must commit atomically with their trigger.
 - Async on `doctrine://`: background work, consumed by `messenger:consume`
   from cron or Supervisor. A failure parked unnoticed in the failure transport
   is divergence: check `messenger:failed:show` when async side effects seem
@@ -32,13 +32,8 @@ messages, never setters".
 - A sync-routed handler runs at the dispatch site, inside the dispatcher's
   EntityManager and transaction. It never flushes (and doesn't inject the EM
   for that): `flush()` writes the whole UnitOfWork, and only the dispatcher
-  knows what else is pending. The dispatch site flushes directly below the
-  dispatch:
-
-  ```php
-  $this->bus->dispatch(new OrderArchived($ids)); // sync handler changes entities
-  $this->em->flush();                            // the dispatcher owns the write
-  ```
+  knows what else is pending. The dispatch site calls `$this->em->flush()`
+  directly below the `dispatch()`.
 
 - An async handler runs in the worker with its own EntityManager context and
   flushes itself (directly or through a service).
