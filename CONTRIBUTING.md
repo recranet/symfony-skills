@@ -101,6 +101,10 @@ ddev-specific commands and any explanation of the `ddev` prefix belong only in t
 Code examples never fall back with `??` on data that must exist; they throw instead. Their
 comments explain only important decisions.
 
+Secrets never enter Claude's context: a skill never has Claude read, print or pass one.
+Filter secret output in the shell or send it to a file, and leave storing secrets to the
+user. Tests use made-up values.
+
 ## Improving a skill with agents
 
 Improve one skill at a time with two agents: a writer and a reviewer.
