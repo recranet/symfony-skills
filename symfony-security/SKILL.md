@@ -88,8 +88,7 @@ public function edit(Post $post): Response
   `--not-before=<strtotime>`.
 - `new UserBadge($id, identifierNormalizer: static fn (string $id): string =>
   mb_strtolower($id))` normalizes the identifier lazily, before the user loader
-  and login throttling use it. An empty identifier is deprecated: throw
-  `CustomUserMessageAuthenticationException` for a blank field instead.
+  and login throttling use it.
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
 - User checkers: `checkPostAuth(UserInterface $user, ?TokenInterface $token = null)`.

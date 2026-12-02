@@ -70,8 +70,8 @@ return $this->render('signup.html.twig', ['form' => $flow->getStepForm()]);
   `placeholder_attr: []` (or `required: false`) restores it.
 - `EntityType` `uid_format`: symfony-uid.
 - Date/time types take `input: 'date_point'`; enum properties guess `EnumType`.
-- Nested options: `$resolver->setOptions('address', function (OptionsResolver $r) {...})`
-  (not `setDefault()` with that closure, deprecated).
+- Nested options: `$resolver->setOptions('address', function (OptionsResolver $r) {...})`;
+  `setDefault()` takes that closure as the default value itself.
 - `sanitize_html` on text fields: symfony-html-sanitizer.
 
 https://symfony.com/doc/8.1/forms.html

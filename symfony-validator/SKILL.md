@@ -29,7 +29,6 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   run.
 - `#[Assert\Valid(groups: [...])]` validates the nested object in only those
   groups, even when `Default` is validated too.
-- `framework.validation.cache` is deprecated and has no effect: remove it.
 
 ## Custom constraint
 
