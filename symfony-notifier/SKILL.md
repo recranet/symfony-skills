@@ -25,7 +25,7 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 ## Notification
 
 - Channels come from the constructor or an overridden `getChannels()`; without
-  them `channel_policy` picks by importance (`urgent`, `high`, `medium`,
+  them `framework.notifier.channel_policy` (`{ urgent: ['email', 'chat'], ... }`) picks by importance (`urgent`, `high`, `medium`,
   `low`; the default importance is `high`). No channel at all throws.
 - `sms` needs a recipient with a phone: `new Recipient(email: ..., phone: ...)`.
   `send()` without recipients uses `NoRecipient`, enough for `chat`.
@@ -33,14 +33,17 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
   desktop and bridges that build rich messages from the notification (Slack
   blocks). To shape a channel's message, implement `ChatNotificationInterface`
   (`asChatMessage(RecipientInterface $recipient, ?string $transport = null): ?ChatMessage`),
-  or the `Sms`/`Email`/`Push`/`Desktop` variant; returning `null` keeps the
+  or the `Sms`/`Email`/`Push`/`Desktop` variant (`asSmsMessage()` takes an
+  `SmsRecipientInterface`, `asEmailMessage()` an `EmailRecipientInterface` and
+  returns `?EmailMessage`, built with `EmailMessage::fromNotification($this, $recipient)`); returning `null` keeps the
   default message.
 - The `email` channel exists only with the mailer enabled. Its From is
   `framework.mailer.envelope.sender` (the mailer's `headers.From` doesn't
-  count) or a from set in `asEmailMessage()`; otherwise `LogicException`. Its
+  count) or a from set in `asEmailMessage()`
+  (`$message->getMessage()->from(...)`); otherwise `LogicException`. Its
   emails count in the mailer assertions, not the notification ones.
-- `admin_recipients` get a notification for each Messenger message that failed
-  for good (`notification_on_failed_messages: true`) and, once the
+- `framework.notifier.admin_recipients` (`[{ email: ..., phone: ... }]`) get a notification for each Messenger message that failed
+  for good (`framework.notifier.notification_on_failed_messages: true`) and, once the
   `notifier.monolog_handler` service is added as a Monolog handler, for each
   error log. These carry no channels, so `channel_policy` needs their
   importance (`high` for failed messages and error logs, `urgent` for critical
@@ -65,5 +68,7 @@ description: Send notifications with symfony/notifier - chat (Slack, Discord, Te
 - The Firebase bridge calls the legacy FCM API, which Google shut down.
 - LINE Notify was shut down: use LINE Bot,
   `linebot://TOKEN@default?receiver=RECEIVER`.
+
+Namespaces: `Recipient`, `NoRecipient` (`Symfony\Component\Notifier\Recipient`), `Notification`, `*NotificationInterface` (`Symfony\Component\Notifier\Notification`), `EmailMessage` and the other messages (`Symfony\Component\Notifier\Message`), `<Bridge>Options` (`Symfony\Component\Notifier\Bridge\<Bridge>`).
 
 https://symfony.com/doc/8.1/notifier.html

@@ -8,7 +8,7 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
 - Write a command as a class with `#[AsCommand]` and an `__invoke()` that
   returns an `int` (`Command::SUCCESS`, `FAILURE`, `INVALID`); it does not
   extend `Command`. Extend `Command` only for the `initialize()`/`interact()`
-  hooks; `configure()` + `execute()` is the legacy style. A `Command`
+  hooks or a definition change in `configure()` (below); `configure()` + `execute()` is the legacy style. A `Command`
   subclass runs its `__invoke()` only when it does not override `execute()`.
 - Full-screen interactive terminal apps: use the `symfony-tui` skill.
 - `name`, `description`, `help`, `usages`, `aliases` and `hidden` go in
@@ -17,26 +17,17 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
 
 ## Input
 
-```php
-#[AsCommand('app:export-orders', description: 'Export orders to a file')]
-final class ExportOrdersCommand
-{
-    public function __construct(private OrderExporter $exporter)
-    {
-    }
+`AsCommand`, `Argument`, `Option`, `Ask`, `Interact` and `MapInput` are in
+`Symfony\Component\Console\Attribute`.
 
-    public function __invoke(
-        SymfonyStyle $io,
-        #[Argument(description: 'Target file'), Ask('Where should the export go?')] string $target,
-        #[Option] Format $format = Format::Csv,   // backed enum
-        #[Option(shortcut: 'l')] int $limit = 1000,
-        #[Option] bool $dryRun = false,           // --dry-run
-        #[Option] array $status = [],             // --status=new --status=paid
-    ): int {
-        // ...
-        return Command::SUCCESS;
-    }
-}
+```php
+public function __invoke(
+    SymfonyStyle $io,
+    #[Argument(description: 'Target file'), Ask('Where should the export go?')] string $target,
+    #[Option] Format $format = Format::Csv,   // backed enum
+    #[Option(shortcut: 'l')] int $limit = 1000,
+    #[Option] array $status = [],             // --status=new --status=paid
+): int
 ```
 
 - Names are the parameter name in kebab-case (`$dryRun` is `--dry-run`);
@@ -86,25 +77,9 @@ public function __invoke(
 
 ## Input DTOs and `#[Interact]`
 
-```php
-final class ImportInput
-{
-    #[Argument, Ask('Source file')]
-    public string $source;
-
-    #[Option]
-    public ?Format $format = null;
-
-    #[Interact]
-    public function prompt(SymfonyStyle $io): void
-    {
-        // custom prompts; runs after the #[Ask] prompts
-    }
-}
-
-public function __invoke(#[MapInput] ImportInput $input): int
-```
-
+- `__invoke(#[MapInput] ImportInput $input)` maps input onto a DTO whose public
+  properties carry `#[Argument]` or `#[Option]`, with `#[Ask]` next to an
+  `#[Argument]` (`#[Argument, Ask('Source file')]`).
 - Properties take the same attributes and rules as parameters; a property
   with `#[MapInput]` nests another DTO.
 - Validator constraints on the properties are checked after the input is
@@ -112,8 +87,8 @@ public function __invoke(#[MapInput] ImportInput $input): int
   throw `InputValidationFailedException`. Without symfony/validator they are
   silently ignored.
 - `#[Interact]` marks a public, non-static method on the command or the DTO;
-  it accepts the same parameter types as `__invoke()`. The command's
-  `#[Interact]` runs last.
+  it accepts the same parameter types as `__invoke()` and runs after the
+  `#[Ask]` prompts. The command's `#[Interact]` runs last.
 
 ## Method-based commands
 
@@ -142,24 +117,20 @@ final class UserCommands
 
 ## Calling another command
 
-Prefer a shared service. Otherwise:
-
-```php
-public function __invoke(OutputInterface $output, Application $application): int
-{
-    $input = new ArrayInput(['command' => 'app:send-welcome-email', 'username' => $username]);
-    $input->setInteractive(false);
-    $exitCode = $application->doRun($input, $output);
-    // ...
-}
-```
-
-`doRun()`, not `run()` (may exit the process) nor `find()->run()` (skips the
-console events). Run `cache:clear`/`cache:warmup` in a separate process.
+Prefer a shared service. Otherwise take
+`Symfony\Component\Console\Application $application` in `__invoke()` and call
+`$application->doRun($input, $output)`, which returns the exit code, with an
+`ArrayInput(['command' => 'app:...', 'username' => $username, '--status' => ['new', 'paid']])`
+(repeatable options take an array, also in `CommandTester::execute()`) on
+which you called `setInteractive(false)`. `doRun()`, not `run()` (may exit the process) nor
+`find()->run()` (skips the console events). Run `cache:clear`/`cache:warmup` in
+a separate process.
 
 ## Locking and signals
 
-- `use LockableTrait;` then `if (!$this->lock()) { return Command::SUCCESS; }`.
+- `use LockableTrait;` (`Symfony\Component\Console\Command`; it takes the
+  `#[AsCommand]` name, so invokable commands work) then
+  `if (!$this->lock()) { return Command::SUCCESS; }`.
   It locks per server (semaphore or flock, shared by every project on that
   server); for another store assign `$this->lockFactory = $lockFactory;` in the
   constructor (no promoted property: the trait declares it).
@@ -167,21 +138,21 @@ console events). Run `cache:clear`/`cache:warmup` in a separate process.
 - On a signal (SIGINT, SIGTERM, SIGQUIT, SIGUSR1/2) the command stops with
   exit code `0` unless a `ConsoleEvents::SIGNAL` listener or the command
   changes it. To clean up or stop gracefully, implement
-  `SignalableCommandInterface`
+  `SignalableCommandInterface` (`Symfony\Component\Console\Command`; an
+  invokable `#[AsCommand]` class can)
   (`getSubscribedSignals(): array`,
   `handleSignal(int $signal, int|false $previousExitCode = 0): int|false`,
   return `false` to keep running).
 
 ## Tests
 
-```php
-$result = static::runCommand('app:export-orders', ['--dry-run' => true], ['orders.csv']); // KernelTestCase; input, answers
-$this->assertCommandIsSuccessful($result); // also assertCommandFailed(), assertCommandIsInvalid()
-```
-
-`ExecutionResult`: `getOutput()`, `getErrorOutput()`, `getDisplay()`, `statusCode`.
-
-`CommandTester` does not dispatch console events; use `ApplicationTester`
-(with `setAutoExit(false)`) for that.
+- `static::runCommand('app:export-orders', ['--dry-run' => true], ['orders.csv'])`
+  in a `KernelTestCase` takes the input and the prompt answers (flags take
+  `true`) and returns an `ExecutionResult` (`getOutput()`, `getErrorOutput()`,
+  `getDisplay()`, `statusCode`); assert with
+  `$this->assertCommandIsSuccessful($result)`, `assertCommandFailed()` or
+  `assertCommandIsInvalid()`.
+- `CommandTester` does not dispatch console events; use `ApplicationTester`
+  (with `setAutoExit(false)`) for that.
 
 https://symfony.com/doc/8.1/console.html

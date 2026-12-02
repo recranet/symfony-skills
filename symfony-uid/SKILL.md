@@ -39,7 +39,7 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   services to use them.
 - Services that generate ids inject `UuidFactory` (`create()` gives UUIDv7;
   `randomBased()`, `timeBased()`, `nameBased($namespace)`) or `UlidFactory`, so
-  tests can swap in `MockUuidFactory`. Defaults are set under `framework.uid`
+  tests can swap in `MockUuidFactory` (all in `Symfony\Component\Uid\Factory`). Defaults are set under `framework.uid`
   (`default_uuid_version`, `time_based_uuid_version`, both 7;
   `name_based_uuid_version` 5; `name_based_uuid_namespace`).
 - `new MockUuidFactory(['0198c0de-...', ...])` (strings or `Uuid` objects)

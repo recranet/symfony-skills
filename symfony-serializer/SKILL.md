@@ -18,22 +18,16 @@ large JSON is `symfony-json-streamer`.
 - `ObjectNormalizer` exposes every public `get*()`, `is*()`, `has*()` and
   `can*()` method: a `canEdit()` on an entity is serialized as `edit`. Use
   groups or `#[Ignore]` on the method.
-- A context `FORMAT_KEY` is strict on input; the RFC 3339 default falls back
+- A `DateTimeNormalizer::FORMAT_KEY` context is strict on input; the RFC 3339 default falls back
   to the loose `new \DateTimeImmutable($input)`, which is deprecated (pass
   `FORMAT_KEY => null` to keep it).
-  `FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
-- Vendor classes get attributes from an extension class in a directory loaded
-  as services; it may only declare members that exist on the target, or the
-  container fails to compile:
-
-```php
-#[ExtendsSerializationFor(VendorProduct::class)]
-abstract class VendorProductSerialization
-{
-    #[Groups(['api'])]
-    public string $name;
-}
-```
+  `DateTimeNormalizer::FORCE_TIMEZONE_KEY` converts the result to `TIMEZONE_KEY`.
+- Vendor classes get attributes from an abstract extension class marked
+  `#[ExtendsSerializationFor(VendorProduct::class)]`
+  (`Symfony\Component\Serializer\Attribute`) that redeclares the
+  properties with their attributes (`#[Groups(['api'])] public string $name;`).
+  It must be in a directory loaded as services and may only declare members
+  that exist on the target, or the container fails to compile.
 
 ## Denormalizing
 
@@ -59,16 +53,9 @@ abstract class VendorProductSerialization
 
 ## Named serializers
 
-```yaml
-framework:
-    serializer:
-        named_serializers:
-            partner_api:
-                name_converter: 'serializer.name_converter.camel_case_to_snake_case'
-                default_context: { allow_extra_attributes: false }
-```
-
-Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
+`framework.serializer.named_serializers.partner_api` takes `name_converter`
+(e.g. `'serializer.name_converter.camel_case_to_snake_case'`) and
+`default_context` (e.g. `{ allow_extra_attributes: false }`). Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
 

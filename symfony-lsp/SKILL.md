@@ -80,14 +80,11 @@ standalone binary). Never run `symfony lsp …` without the colon, or
 `lsp:check` on an older CLI: the CLI hands commands it doesn't have to
 `bin/console` or to the Upsun cloud CLI, which it downloads first.
 
-```sh
-symfony lsp:check                                   # every app in the workspace
-symfony lsp:check src/Controller/ templates/order/ 'config/**/*.yaml'
-symfony lsp:check --environment=test                # config/packages/test/, when@test
-symfony lsp:check --translation-diagnostics         # missing keys and domains: off by default
-symfony lsp:check --format=json                     # also github, gitlab, sarif
-symfony lsp:check --list-codes
-```
+- Without arguments it checks every app in the workspace; it also takes paths
+  and quoted globs (`src/Controller/ 'config/**/*.yaml'`).
+- `--environment=test` (reads `config/packages/test/`, `when@test`),
+  `--translation-diagnostics` (missing keys and domains, off by default),
+  `--format=json|github|gitlab|sarif`, `--list-codes`.
 
 - Exit codes: `0` nothing blocking, `10` blocking diagnostics, `11` invalid
   invocation, config or baseline (also a path that matches nothing), `12`

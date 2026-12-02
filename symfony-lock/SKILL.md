@@ -5,27 +5,14 @@ description: "Prevent concurrent execution with symfony/lock - LockFactory, TTL 
 
 # symfony/lock
 
-```php
-$lock = $this->lockFactory->createLock('invoice-run-'.$customerId, ttl: 600);
-if (!$lock->acquire()) {
-    return;
-}
-try {
-    foreach ($batches as $batch) {
-        $this->process($batch);
-        $lock->refresh();
-    }
-} finally {
-    $lock->release();
-}
-```
-
+- `createLock('invoice-run-'.$id, ttl: 600)`, return early when `acquire()` is
+  `false`, and `release()` in a `finally`.
 - Keep the `Lock` object referenced while the work runs: it releases itself when
   destructed, so `$factory->createLock('x')->acquire()` alone holds nothing.
 - `createLock()` defaults to a 300 s TTL. Expiring stores (Redis, Memcached,
   PDO/DBAL table, MongoDB, DynamoDB) drop the lock after it even while the
   holder still runs: pass a TTL longer than one step and `refresh()` between
-  steps; it throws `LockConflictedException` or `LockExpiredException` when the
+  steps (without an argument it reuses the TTL from `createLock()`); it throws `LockConflictedException` or `LockExpiredException` when the
   lock was lost. flock, semaphore, PostgreSQL advisory and ZooKeeper ignore the
   TTL and release when the process or connection ends.
 - `acquire(true)` waits with no timeout (stores without native blocking poll
@@ -41,13 +28,9 @@ try {
 
 ## Configuration
 
-```yaml
-framework:
-    lock:
-        default: '%env(LOCK_DSN)%'   # flock, semaphore, redis://..., pgsql+advisory:...
-        invoice: ['semaphore', 'redis://r2.docker']
-```
-
+- `framework.lock` maps names to a DSN (`flock`, `semaphore`, `redis://...`,
+  `pgsql+advisory:...`) or a list of them: `default: '%env(LOCK_DSN)%'`,
+  `invoice: ['semaphore', 'redis://r2.docker']`.
 - Declaring named locks without `default` leaves no autowirable `LockFactory`.
 - Several stores form a `CombinedStore` that needs a majority (with two stores:
   both).
@@ -68,5 +51,7 @@ and ZooKeeper throw `UnserializableKeyException`.
 
 A message that fails for good releases its key; during retries the key stays
 held until the TTL expires.
+
+Namespaces: `DeduplicateStamp` (`Symfony\Component\Messenger\Stamp`).
 
 https://symfony.com/doc/8.1/lock.html

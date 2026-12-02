@@ -60,12 +60,8 @@ right after the request that dispatched.
 ## PHPUnit
 
 `#[Group('time-sensitive')]`/`#[TimeSensitive]` and
-`#[Group('dns-sensitive')]`/`#[DnsSensitive]` (`ClockMock`, `DnsMock`) work on PHPUnit 10+ only with the bridge's extension registered:
-
-```xml
-<extensions>
-    <bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension"/>
-</extensions>
-```
+`#[Group('dns-sensitive')]`/`#[DnsSensitive]` (`ClockMock`, `DnsMock`; the attributes
+are in `Symfony\Bridge\PhpUnit\Attribute`) work on PHPUnit 10+ only with the bridge's extension registered in
+`phpunit.dist.xml`: `<extensions><bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension"/></extensions>`.
 
 https://symfony.com/doc/8.1/testing.html
