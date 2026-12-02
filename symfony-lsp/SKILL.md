@@ -106,10 +106,11 @@ symfony lsp:check --list-codes
   config keys and values are checked in every environment.
 - It never edits files; no progress output, no watch mode; the report goes
   to stdout.
-- It executes the application and writes `var/symfony-lsp/` and the Symfony
-  cache. For code you don't trust use `--source-only`, which keeps only
-  `env.malformed_chain`, `event.invalid_listener_method`,
-  `translation.placeholders` and `config.malformed_structure`.
+- It executes the application and writes only inside the project
+  (`var/symfony-lsp/`, the Symfony cache). For code you don't trust use
+  `--source-only`, which keeps only `env.malformed_chain`,
+  `event.invalid_listener_method`, `translation.placeholders` and
+  `config.malformed_structure`.
 - Intentional cases: `/* @symfony-lsp-ignore template.not_found (checked at runtime) */`,
   also in Twig, YAML and XML comments, on its own line for the next line.
 - `.symfony-lsp.json` at the workspace root (`"version": 1` required) holds
@@ -133,8 +134,7 @@ symfony lsp:check --list-codes
 - Not seen: XML route files, `#[Route]` without an explicit name as a
   navigation target, names built from variables, messages dispatched through
   a variable, options of non-Symfony constraints, commands in `vendor/`.
-- Twig syntax: `lint:twig`. Parameter, env and secret values: the tool never
-  shows them; use `debug:container --parameter=`, `debug:dotenv`.
+- Twig syntax: `lint:twig`.
 - An application that doesn't boot (no `vendor/`, broken config) gets only the
   file-based checks: fix the boot first.
 - Each run boots the kernel, seconds to minutes on a large app. For one fact
