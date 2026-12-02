@@ -41,6 +41,10 @@ framework:
   to `getContent()`/`toArray()` to handle error statuses yourself.
 - Fetching user-supplied URLs: wrap the client in `NoPrivateNetworkHttpClient`
   (blocks private and local IPs, also on redirects).
+- `max_connect_duration` (seconds; a request option, not a
+  `framework.http_client` key) caps DNS + TCP + TLS setup, unlike idle
+  `timeout` and total `max_duration`. On `NativeHttpClient` it is best-effort
+  and also lowers the read timeout to that value.
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
   or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a
