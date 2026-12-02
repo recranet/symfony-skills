@@ -83,6 +83,10 @@ public function edit(Post $post): Response
   whose `keyset` holds the private key (not `discovery`); options `--firewall`
   and `--algorithm` (when several), `--issuer`, `--ttl=<seconds>`,
   `--not-before=<strtotime>`.
+- `new UserBadge($id, identifierNormalizer: static fn (string $id): string =>
+  mb_strtolower($id))` normalizes the identifier lazily, before the user loader
+  and login throttling use it. An empty identifier is deprecated: throw
+  `CustomUserMessageAuthenticationException` for a blank field instead.
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
   `hide_user_not_found` is deprecated (`true` = `none`, `false` = `all`).
