@@ -25,7 +25,8 @@ be combined).
   (class or property level), otherwise the target. On the target,
   `#[Map(source: 'product_name')]` names the source property (default: the same
   name), with `#[Map(source: Payload::class)]` on the class; these apply only
-  when the source class has no `#[Map]` of its own.
+  when the source class has no `#[Map]` of its own, unless the pair is
+  registered (next bullet).
 - In the framework, a class-level `#[Map]` on an autoconfigured class (under a
   service resource path, not an excluded one) registers the pair: with
   `#[Map(source: X::class)]` the class's property mappings also apply when X
@@ -91,6 +92,6 @@ be combined).
   `map()`, so updating an existing entity replaces all its children; sync
   children by id by hand.
 
-Namespaces: `TargetClass` (`Symfony\Component\ObjectMapper\Condition`), `ConditionCallableInterface`, `TransformCallableInterface`, `ObjectMapperAwareInterface` (`Symfony\Component\ObjectMapper`).
+Namespaces: `TargetClass` (`Symfony\Component\ObjectMapper\Condition`), `ConditionCallableInterface`, `TransformCallableInterface`, `ObjectMapperAwareInterface` (`Symfony\Component\ObjectMapper`), `IsNotNull`, `SourceClass`, `ClassRule`, `ClassRuleList` (`Symfony\Component\ObjectMapper\Condition`).
 
 https://symfony.com/doc/8.1/object_mapper.html

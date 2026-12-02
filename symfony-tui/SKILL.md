@@ -6,30 +6,24 @@ description: Interactive terminal UIs with symfony/tui - Tui, widgets, CSS-like 
 # symfony/tui
 
 `symfony/tui`: PHP >= 8.4.1, `revolt/event-loop`, experimental API. No
-bundle/DI: build the `Tui` in `execute()`.
+bundle/DI: build the `Tui` in the command's `__invoke()`. Classes, all under
+`Symfony\Component\Tui`: `Tui`, `Widget\*Widget`, `Style\{Style,StyleSheet,TailwindStylesheet}`,
+`Input\Keybindings`, `Event\InputEvent`, `Terminal\{VirtualTerminal,ScreenBuffer}`.
 
 ```php
 $tui = new Tui(new StyleSheet([':root' => new Style(gap: 1)]));
-$quit = new Keybindings(['quit' => ['ctrl+c']]);
-$tui->addListener(static function (InputEvent $event) use ($tui, $quit): void {
-    if ($quit->matches($event->getData(), 'quit')) {
-        $tui->stop();
-    }
-});
-
 $input = (new InputWidget())->setPrompt('Name: ');
 $input->onSubmit(static fn () => $tui->stop());
 $tui->add($input);
 $tui->run(); // blocks until stop(), then restores the terminal
-
-if ($input->wasSubmitted()) {
-    $output->writeln('Hello '.$input->getValue());
-}
+// then $input->wasSubmitted(), $input->getValue()
 ```
 
 - No default quit key: raw mode makes Ctrl+C input, not SIGINT. It reaches
   the focused widget (Input/SelectList/SettingsList treat it as cancel →
-  `onCancel()`) unless an `InputEvent` listener calls `stop()`.
+  `onCancel()`) unless `$tui->addListener(static function (InputEvent $event) ...)`
+  calls `stop()`: match with
+  `(new Keybindings(['quit' => ['ctrl+c']]))->matches($event->getData(), 'quit')`.
 - The root `ContainerWidget` is styled with `:root`. Rendering is inline (no
   alternate screen); content taller than the terminal shows its bottom part.
 - `addListener()` infers the event class from the closure's type hint;
@@ -67,7 +61,7 @@ if ($input->wasSubmitted()) {
 - `StyleSheet` selectors: `*`, FQCN (matches subclasses), `.class`
   (`$widget->addStyleClass()`), states `:root`/`:focus`, sub-elements
   `SelectListWidget::class.'::selected:focus'`. Cascade: `*` < FQCN < class
-  < state < `addBreakpoint($minColumns, ...)` rules < utility classes <
+  < state < `$styleSheet->addBreakpoint(int $minColumns, string $selector, Style $style)` rules < utility classes <
   `setStyle()`.
 - Use `TailwindStylesheet` instead of `StyleSheet` for utility classes:
   `addStyleClass('p-2')`, `border border-rounded`, `bg-[#1e1e2e]`, `flex-1`,
@@ -96,18 +90,15 @@ if ($input->wasSubmitted()) {
 
 ## Tests
 
-```php
-$terminal = new VirtualTerminal(80, 24);
-$tui = new Tui(terminal: $terminal);
-$tui->add($widget);
-$tui->start(); // not run(), which blocks
-$terminal->simulateInput('hello'); // one InputEvent per key
-$tui->processRender();
-$screen = new ScreenBuffer(80, 24);
-$screen->write($terminal->getOutput());
-$this->assertStringContainsString('hello', $screen->getScreen());
-```
+- `new Tui(terminal: $terminal = new VirtualTerminal(80, 24))`, `add()`, then
+  `start()` (not `run()`, which blocks). `$terminal->simulateInput('hello')`
+  sends one `InputEvent` per key; `$tui->processRender()` draws.
+- Read the screen through a `ScreenBuffer(80, 24)`: `write($terminal->getOutput())`,
+  then assert on the string from `getScreen()`; `processRender()` must run
+  between `simulateInput()` and that read.
 
 Unit-test a widget with `$widget->render(new RenderContext(40, 24))`.
+
+Namespaces: `Key` (`Input`), `TickEvent` (`Event`), `Direction`, `Padding`, `Border` (`Style`), `RenderContext` (`Render`), `AbstractWidget`, `FocusableInterface`, `FocusableTrait`, `KeybindingsTrait`, `SettingItem` (`Widget`), all under `Symfony\Component\Tui`.
 
 https://symfony.com/doc/8.1/tui/index.html

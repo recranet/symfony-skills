@@ -17,7 +17,7 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
 
 ## Input
 
-`AsCommand`, `Argument`, `Option`, `Ask`, `Interact` and `MapInput` are in
+`AsCommand`, `Argument`, `Option`, `Ask`, `AskChoice`, `Interact` and `MapInput` are in
 `Symfony\Component\Console\Attribute`.
 
 ```php
@@ -56,24 +56,20 @@ public function __invoke(
 
 ## Value resolvers
 
-`__invoke()` parameters resolve like controller arguments:
-
-```php
-public function __invoke(
-    ReportGenerator $reports,                                    // any service
-    #[Autowire('%kernel.project_dir%')] string $projectDir,
-    #[Argument, MapEntity(mapping: ['user' => 'email'])] User $user,
-    #[Argument] Uuid $batch,                                     // Uuid, Ulid
-    #[Option, MapDateTime(format: 'Y-m-d')] ?\DateTimeImmutable $since = null,
-): int
-```
+`__invoke()` parameters resolve like controller arguments: any service,
+`#[Autowire('%kernel.project_dir%')] string $projectDir`,
+`#[Argument, MapEntity(mapping: ['user' => 'email'])] User $user`,
+`#[Argument] Uuid $batch` (also `Ulid`) and
+`#[Option, MapDateTime(format: 'Y-m-d')] ?\DateTimeImmutable $since = null`.
 
 - `MapEntity` is `Symfony\Bridge\Doctrine\Attribute\MapEntity` and
   `MapDateTime` is `Symfony\Component\Console\Attribute\MapDateTime`. Entity,
   date, UID and enum parameters still need `#[Argument]` or `#[Option]`.
 - Custom resolvers implement
   `Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface`
-  (not HttpKernel's); `#[ValueResolver(Foo::class)]` targets one.
+  (`resolve(string $argumentName, InputInterface $input, ReflectionMember $member): iterable`,
+  `ReflectionMember` in `Symfony\Component\Console\Attribute\Reflection`; not HttpKernel's); `#[ValueResolver(Foo::class)]`
+  (`Symfony\Component\Console\Attribute\ValueResolver`) targets one.
 
 ## Input DTOs and `#[Interact]`
 
@@ -92,22 +88,10 @@ public function __invoke(
 
 ## Method-based commands
 
-```php
-#[AsCommand('app:user')]
-final class UserCommands
-{
-    public function __construct(private UserManager $users)
-    {
-    }
-
-    #[AsCommand('create', description: 'Create a user')] // app:user:create
-    public function create(#[Argument] string $email): int { /* ... */ }
-
-    #[AsCommand('delete', aliases: ['remove'])]          // app:user:delete, app:user:remove
-    public function delete(#[Argument, MapEntity] User $user): int { /* ... */ }
-}
-```
-
+- One class holds several commands: `#[AsCommand('app:user')]` on the class
+  and `#[AsCommand('create')]` on a public method make `app:user:create`;
+  method-level `aliases: ['remove']` become `app:user:remove`. Methods take the
+  same parameters as `__invoke()`.
 - Method names and aliases are relative to the class-level name; repeating the
   prefix (`app:user:create`) throws. Without a class-level attribute, methods
   use full names. A `Command` subclass can't declare method-level commands.

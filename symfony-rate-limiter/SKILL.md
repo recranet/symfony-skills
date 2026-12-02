@@ -38,22 +38,18 @@ description: Rate limiting with symfony/rate-limiter - fixed window, sliding win
 
 ## Controllers
 
-```php
-use Symfony\Component\ExpressionLanguage\Expression;
-use Symfony\Component\HttpKernel\Attribute\RateLimit;
-
-#[RateLimit('global')]
-#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]
-public function resetPassword(): Response
-```
-
+- `#[RateLimit('password_reset', methods: ['POST'], key: new Expression('request.request.get("email")'))]`
+  (`Symfony\Component\HttpKernel\Attribute\RateLimit`,
+  `Symfony\Component\ExpressionLanguage\Expression`) on an action limits it.
 - A rejected request gets a `TooManyRequestsHttpException` (429 with
   `Retry-After`). Repeatable, and every attribute must pass; on the class it
   applies to all actions. `methods: ['GET']` also covers `HEAD`.
 - Without `key`, the key is the client IP (an IPv6 client's /64 network) plus
   the path. Otherwise `key` is a literal string, an `Expression` (`request`,
   `args`, `this`) or a static closure receiving `(array $args, Request
-  $request, ?object $controller)` (closures in attributes need PHP 8.5).
+  $request, ?object $controller)` (closures in attributes need PHP 8.5). That
+  key is used as is (no path added) and must evaluate to a string, else a
+  `TypeError`: guard a missing form field.
 - `tokens: 5` consumes 5 per request. An unknown limiter name throws on the
   request, not at compile time.
 - Checked after the controller arguments are resolved.

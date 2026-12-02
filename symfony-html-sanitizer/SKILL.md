@@ -28,7 +28,7 @@ Store the result and render it with `|raw`; don't sanitize again on read.
   with its children, text included. Start from `allow_safe_elements`;
   `allow_static_elements` also keeps `class`, `style` and form controls (CSS
   injection, click-jacking).
-- `default_action: block` (`defaultAction(HtmlSanitizerAction::Block)`)
+- `default_action: block` (`HtmlSanitizerConfig::defaultAction(HtmlSanitizerAction::Block)`)
   removes unconfigured elements but keeps their children; `allow` keeps them
   without attributes.
 - `allowElement('a', ['title'])` / `allow_elements: { a: ['title'] }` replaces

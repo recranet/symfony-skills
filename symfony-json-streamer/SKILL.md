@@ -68,17 +68,23 @@ readonly/constructor DTOs.
   return type (writing) or first parameter type (reading) is the JSON-side
   type, so declare it.
 - A transformer service implements
-  `Transformer\PropertyValueTransformerInterface` (`transform()`, static
-  `getStreamValueType()` for the JSON-side type); it is autoconfigured (tag
+  `Transformer\PropertyValueTransformerInterface` (`transform(mixed $value, array $options = []): mixed`, static
+  `getStreamValueType(): Type` for the JSON-side type); it is autoconfigured (tag
   `json_streamer.property_value_transformer`) and referenced by its class
   name. `ValueTransformer\ValueTransformerInterface` and the
   `json_streamer.value_transformer` tag are deprecated.
-- A `Transformer\ValueObjectTransformerInterface` service (`transform()` to a
-  scalar, `reverseTransform()`, static `getStreamValueType()` and
-  `getValueObjectClassName()`) is autoconfigured and applies to every value of
+- A `Transformer\ValueObjectTransformerInterface` service
+  (`transform(object $object, array $options = []): int|float|string|bool|null`,
+  `reverseTransform(int|float|string|bool|null $scalar, array $options = []): object`,
+  static `getStreamValueType(): BuiltinType` and static
+  `getValueObjectClassName(): string`) is autoconfigured and applies to every value of
   that class, with no attribute.
 - Dynamic shapes: decorate `json_streamer.{write,read}.property_metadata_loader`
-  (use `withAdditionalValueTransformer()`).
+  with a `Mapping\PropertyMetadataLoaderInterface`
+  (`load(string $className, array $options = [], array $context = []): array` of
+  `PropertyMetadata` keyed by JSON name; rename a key to rename it, add
+  `new PropertyMetadata($phpProperty, $type, $valueTransformers)`); change entries with their
+  `withAdditionalValueTransformer()`.
 
 ## Generated code
 

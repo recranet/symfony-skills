@@ -53,4 +53,6 @@ shared: ..., max_ttl: ... }`: `cache_pool` (default `cache.http_client`), `share
 - A response is stored only once its body has been read entirely.
 - `extra.no_cache: true` on a request bypasses the cache.
 
+Namespaces: `GuzzleHttpHandler` (`Symfony\Component\HttpClient`), `HarFileResponseFactory` (`Symfony\Component\HttpClient\Test`).
+
 https://symfony.com/doc/8.1/http_client.html

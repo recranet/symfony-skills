@@ -29,7 +29,7 @@ description: Testable time with symfony/clock - ClockInterface, ClockAwareTrait,
 
 Entity date properties are `\DateTimeImmutable` on a plain `#[ORM\Column]`
 (symfony-doctrine). Type one `DatePoint` only when it must come back as a
-`DatePoint`, e.g. for comparison constraints that follow the mocked clock.
+`DatePoint` (comparison constraints follow the mocked clock either way).
 `date_point` (datetime), `day_point` (date) and `time_point` (time) store such
 a property. Always set the type
 (`#[ORM\Column(type: 'date_point')]`): on a bare `#[ORM\Column]` the schema
@@ -44,7 +44,9 @@ tools map a `DatePoint` property as `string`.
   `TestCase`) and the trait restores it after each test. Call it before or
   after `bootKernel()`: the `clock` service delegates to the global clock
   either way. Without an argument it freezes the current time. Messenger's
-  `DelayStamp::delayFor()`/`delayUntil()` and `RedeliveryStamp` follow it too.
+  `DelayStamp::delayFor(\DateInterval)`/`delayUntil()` and `RedeliveryStamp`
+  (`Symfony\Component\Messenger\Stamp`) follow it too; `getDelay()` is in
+  milliseconds.
 - `MockClock::sleep()` only moves the clock; `MockClock::modify('+1 month')`
   also works.
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a

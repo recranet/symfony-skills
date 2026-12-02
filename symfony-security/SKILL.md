@@ -41,7 +41,8 @@ description: "Symfony security - firewalls, authenticators, access tokens, voter
   (see symfony-rate-limiter).
 - `#[CurrentUser] Admin|Customer $user` accepts a union of user classes.
 - `#[IsCsrfTokenValid('delete-item', tokenKey: 'token', methods: ['DELETE'])]`;
-  a per-item id is an `Expression` (`request`, `args`, `this`) or a closure:
+  a per-item id is an `Expression` (`request`, `args`, `this`) or a closure
+  `static fn (array $args, Request $request, ?object $controller): string`:
   `new Expression('"delete-item-" ~ args["post"].getId()')`. `tokenSource:` combines
   `IsCsrfTokenValid::SOURCE_PAYLOAD` (default), `SOURCE_QUERY`, `SOURCE_HEADER`.
 - A failed `#[IsCsrfTokenValid]` throws the `Security\Core`
@@ -60,7 +61,8 @@ description: "Symfony security - firewalls, authenticators, access tokens, voter
   service implementing `Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface::getUserBadgeFrom(string
   $accessToken): UserBadge` (reads `Authorization: Bearer` by default) on a
   `stateless: true` firewall, instead of a custom authenticator. Built-in
-  handlers, under `firewalls.<name>.access_token.token_handler`: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`),
+  handlers, under `firewalls.<name>.access_token.token_handler`: `oidc` (`audience`, `issuers: [...]`, `claim`, `algorithms: [...]`, and
+  `keyset` (a JSON-encoded JWK Set) or `discovery: { base_uri: [...], cache: { id: <pool> } }`),
   `oidc_user_info`, `cas`, `oauth2` (introspection).
 - `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
   whose `keyset` holds the private key (not `discovery`); options `--firewall`

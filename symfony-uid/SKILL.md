@@ -25,7 +25,7 @@ description: UUIDs and ULIDs with symfony/uid - UuidV7, Ulid, Doctrine uuid/ulid
   same kind of mask (`Ulid::FORMAT_*`). `fromString()` accepts every format and
   throws `InvalidArgumentException` on invalid input.
 - To expose UUIDv7 keys without their creation time, inject
-  `Uuid47Transformer` (needs ext-sodium): `encode(UuidV7): UuidV4` on the way
+  `Uuid47Transformer` (`Symfony\Component\Uid`, needs ext-sodium): `encode(UuidV7): UuidV4` on the way
   out, `decode(UuidV4): UuidV7` on the way in. Its key defaults to
   `kernel.secret`; set `framework.uid.uuid47_secret` (16+ bytes) so rotating the
   app secret doesn't break ids already handed out. A wrong key decodes to a

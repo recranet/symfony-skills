@@ -94,7 +94,7 @@ side effects by invoking it directly with a constructed message.
 - Per-message AMQP priority: `new AmqpPriorityStamp(5)` (namespace
   `Symfony\Component\Messenger\Bridge\Amqp\Transport`; the docs'
   `Stamp\PriorityStamp` does not exist). The queue needs
-  `arguments: { x-max-priority: N }`, which RabbitMQ can't add to an existing queue.
+  `options: { queues: { <name>: { arguments: { x-max-priority: N } } } }`, which RabbitMQ can't add to an existing queue.
 - `DeduplicateStamp` and its lock store limits: see symfony-lock.
 
 https://symfony.com/doc/8.1/messenger.html

@@ -40,11 +40,13 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   argument without default. A `Composite` subclass must assign the property its
   `getCompositeOption()` names before `parent::__construct()` (promote it).
 - The validator, `<Constraint>Validator` (found by that name), extends
-  `ConstraintValidator` and implements `validate()`;
+  `ConstraintValidator` and implements `validate()` (not `validateInContext()`);
   overriding `initialize()` is deprecated. In a `ConstraintValidatorTestCase`
   call `$this->validate($value, $constraint)`, not `$this->validator->validate()`.
   A class implementing `ConstraintValidatorInterface` directly implements
-  `validateInContext($value, $constraint, $context)`.
+  `validateInContext(mixed $value, Constraint $constraint, ExecutionContextInterface $context): void`
+  (declared with `@method`). The interface still declares the deprecated
+  `initialize()` and `validate()`, so a direct implementation defines them too.
 
 ## Constraints for a class you can't edit
 

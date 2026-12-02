@@ -38,7 +38,7 @@ large JSON is `symfony-json-streamer`.
 - `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
   `PartialDenormalizationException` with all type errors
   (`getNotNormalizableValueErrors()`, not the deprecated `getErrors()`). With
-  `ALLOW_EXTRA_ATTRIBUTES => false`, `COLLECT_EXTRA_ATTRIBUTES_ERRORS => true`
+  `ALLOW_EXTRA_ATTRIBUTES => false`, `DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true`
   adds every unknown key by full path (`getExtraAttributesError()`).
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws unless the call context has
@@ -76,12 +76,9 @@ An autoconfigured normalizer joins only the default serializer unless tagged
   or its default (`mapWhenEmpty: true` denormalizes `[]`); otherwise it is
   mapped as usual.
 
-`#[Serialize]` on an action or class serializes a non-`Response` result in the
-request format (route `format:`/`_format`, default `json`; unsupported: 415):
-
-```php
-#[Serialize(code: 201, context: ['groups' => ['order:read']])]
-public function create(#[MapRequestPayload] CreateOrder $dto): Order
-```
+`#[Serialize]` (`Symfony\Component\HttpKernel\Attribute\Serialize`) on an action or class serializes a non-`Response` result in the
+request format (route `format:`/`_format`, default `json`; unsupported: 415),
+e.g. `#[Serialize(code: 201, context: ['groups' => ['order:read']])]` on an
+action returning an `Order`.
 
 https://symfony.com/doc/8.1/serializer.html
