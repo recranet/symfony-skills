@@ -87,8 +87,9 @@ public function __construct()
 - `{id}` in the route resolves with `find()`. Any other property needs
   explicit mapping: `#[Route('/product/{slug:product}')]` or
   `#[MapEntity(mapping: ['slug' => 'slug'])]`; route wildcards are not
-  matched to entity fields automatically. Don't set
-  `doctrine.orm.controller_resolver.auto_mapping` (deprecated).
+  matched to entity fields automatically. Remove
+  `doctrine.orm.controller_resolver.auto_mapping`: `true` is a config
+  error, `false` is deprecated.
 - A nullable argument gets `null` instead of a 404; `message:` replaces the
   404 text in dev only.
 - Custom lookup: `#[MapEntity(expr: 'repository.findOneBySlug(slug)')]`
