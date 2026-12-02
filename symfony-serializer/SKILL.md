@@ -43,9 +43,9 @@ abstract class VendorProductSerialization
   (ignored by default).
 - `DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true` throws one
   `PartialDenormalizationException` with all type errors
-  (`getNotNormalizableValueErrors()`). With `ALLOW_EXTRA_ATTRIBUTES => false`,
-  `COLLECT_EXTRA_ATTRIBUTES_ERRORS => true` adds every unknown key by full path
-  (`getExtraAttributesError()`).
+  (`getNotNormalizableValueErrors()`, not the deprecated `getErrors()`). With
+  `ALLOW_EXTRA_ATTRIBUTES => false`, `COLLECT_EXTRA_ATTRIBUTES_ERRORS => true`
+  adds every unknown key by full path (`getExtraAttributesError()`).
 - Strings are cast to `int`/`float`/`bool` only for the `xml` and `csv`
   formats; elsewhere a wrong scalar type throws unless the call context has
   `AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION => true` (ignored in
@@ -81,9 +81,10 @@ An autoconfigured normalizer joins only the default serializer unless tagged
   404 for `#[MapQueryString]`). Bodies other than form, JSON and XML (and
   `+json`/`+xml` types) need `acceptFormat:`. Also `validationGroups:`; a list:
   `#[MapRequestPayload(type: Item::class)] array $items` or
-  `#[MapRequestPayload] Item ...$items`. `validationGroups:` also takes an
-  `Expression` (`args["user"]`) or a closure; `?UploadedFile` properties
-  receive multipart files.
+  `#[MapRequestPayload] Item ...$items`. `validationGroups:` also takes one
+  `Expression` (`args["user"].getType()`; also `request`, `this`) or closure
+  (PHP 8.5) `static fn (array $args, Request $request, ?object $controller)`,
+  not inside a list; `?UploadedFile` properties receive multipart files.
 - An empty body or query string gives a nullable or defaulted argument `null`
   or its default (`mapWhenEmpty: true` denormalizes `[]`); otherwise it is
   mapped as usual.
