@@ -89,8 +89,10 @@ Inject `#[Target('partnerApi.serializer')] SerializerInterface $serializer`.
 An autoconfigured normalizer joins only the default serializer unless tagged
 `serializer.normalizer: { serializer: 'partner_api' }` (or a list, or `'*'`).
 `framework.request.serializer`/`framework.response.serializer` pick the one for
-`#[MapRequestPayload]`/`#[MapQueryString]` and `#[Serialize]`. `framework.serializer`
-is an alias of the `serializer` root key (SerializerBundle).
+`#[MapRequestPayload]`/`#[MapQueryString]` and `#[Serialize]`. The
+validation-failure response is still rendered by the default serializer, so its
+violation paths ignore the named serializer's name converter.
+`framework.serializer` is an alias of the `serializer` root key (SerializerBundle).
 
 `framework.profiler.collect_serializer_data` is deprecated: remove it.
 
