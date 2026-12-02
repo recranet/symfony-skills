@@ -51,20 +51,21 @@ messages, never setters".
 - Routing is part of a handler's contract: write the handler for its routing.
 - Don't add the `doctrine_transaction` bus middleware: it runs on every
   dispatch, at the dispatch site too, and flushes the whole EntityManager.
-  `Symfony\Bridge\Doctrine\Messenger\DoctrineDbalTransactionMiddleware` wraps
+  `doctrine_dbal_transaction` (one connection name, default if omitted) wraps
   the handlers in a DBAL transaction without flushing.
 - `doctrine_close_connection` and `doctrine_open_transaction_logger` are
-  deprecated. Their `DoctrineDbal*` replacements and
-  `DoctrineDbalTransactionMiddleware` have no shortcut: register them as
-  services and list their service IDs under the bus `middleware`. Arguments:
-  `@doctrine`, for the logger one then `@logger`, then optional connection
-  names (none = every connection); the transaction one takes a single
-  connection name (default connection if omitted).
+  deprecated: use `doctrine_dbal_close_connection` and
+  `doctrine_dbal_open_transaction_logger` (connection names, none = all).
+  `doctrine_dbal_*` needs DoctrineBundle 3.4; below it, register
+  `Symfony\Bridge\Doctrine\Messenger\DoctrineDbal*Middleware` services
+  (`@doctrine`, `@logger` for the logger one, then the connection arguments)
+  and list their IDs under the bus `middleware`.
 
 ## Sync dispatch preconditions
 
 A sync handler shares the dispatcher's identity map and transaction, and its
-exceptions reach the dispatcher (wrapped in `HandlerFailedException`).
+exceptions reach the dispatcher (wrapped in `HandlerFailedException`; with
+the bus option `unwrap_exceptions: true` and one failing handler, as thrown).
 Dispatch sync-routed messages only where the EntityManager is clean (empty or
 fully flushed UnitOfWork). A dirty dispatch point is a bug in the dispatch
 point; fix it there, never by rewriting the handler in DQL. The handler is the
@@ -90,7 +91,7 @@ the dispatcher's transaction. A behavioral migration, not a routing edit:
       batched message retries whole, and rows can be deleted or restored
       between dispatch and consumption; skip rows that no longer match.
       The transport's `inbox: true` option (with
-      `messenger.identity_stamps: true` and `DoctrineDbalTransactionMiddleware`
+      `messenger.identity_stamps: true` and `doctrine_dbal_transaction`
       on the inbox connection, not `doctrine_transaction`) skips redelivered
       messages, not the race guards.
 - [ ] Document the new semantics at the dispatch site: eventual consistency,
@@ -111,7 +112,34 @@ side effects by invoking it directly with a constructed message.
 - Renaming or moving a message class strands its queued messages: the
   receiver can't decode them and they go through the retries to the failure
   transport (`messenger:failed:retry` decodes them again once the class is
-  back). Keep the old class until the queue is drained.
+  back). Keep the old class until the queue is drained. On a transport using
+  `messenger.transport.symfony_serializer`, `#[AsMessage(serializedTypeName:
+  '...', serializedTypeNameAliases: ['App\Message\OldName'])]` decodes the old
+  name instead; the default PHP serializer can't.
+- `RedispatchMessage` outside schedules is deprecated: dispatch the inner
+  message with `[new TransportNamesStamp('async')]`.
+- `ChainStamp::envelope($a, $b, $c)` dispatches each message once the previous
+  one is handled (async: each step retries on its own; under `inbox`, the next
+  step's transport needs an `outbox`). `new DispatchOnFailureStamp($m)`
+  dispatches `$m` when the carrier fails for good, instead of sending it to
+  the failure transport. `(new BatchDispatcher($bus))->dispatch($messages)`
+  sends in batches; one message failing in the bus sends none.
+- `#[AsMessageMiddleware(bus: 'command.bus', before: ..., after: ...)]` adds a
+  middleware to a bus (`'*'` = all); `#[AsMessageHandler(before:, after:)]`
+  orders the handlers of one message. A handler method may take `Envelope` or
+  stamp-typed arguments after the message. Bus option `messages: [...]`
+  restricts which classes a bus accepts.
+- Transport options: `claim_check: { cache_pool, max_size }` keeps bodies over
+  `max_size` bytes in a cache pool (with a `default_lifetime`);
+  `cooldown_strategy: true` pauses consuming after failures in a row;
+  `priority` orders `messenger:consume --all`.
+- `messenger:consume --concurrency=N` (needs `amphp/parallel`);
+  `messenger:show <transport> [<id>]` (`--stats`, `--class-filter`; listable
+  transports); `messenger:failed:*` take `--failed-after`/`--failed-before`,
+  `retry` also `--class-filter` and `--redispatch`; `FailedMessageRepository`
+  lists, removes and redispatches failed messages from code.
+  `messenger:stop-workers <transport>` or the `WorkerRestarter` service
+  restarts only some workers.
 - `sign: true` on a transport HMAC-signs all its messages and refuses
   unsigned or tampered ones; its failure transport and outbox must sign too.
   Enable it only on transports with no pending messages. Rotate the secret
