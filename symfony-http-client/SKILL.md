@@ -26,16 +26,15 @@ framework:
   `[['tag' => 'a'], ['tag' => 'b']]`, so allow-list forwarded user input.
 - Redirects from `https://` to `http://` are not followed: the 3xx response
   is returned, with the target in `getInfo('redirect_url')`.
-- `http_version: '2.0'` forces HTTP/2 with no HTTP/1.1 fallback; leave unset
-  to negotiate.
+- `http_version`: unset negotiates; `'2.0'` forces HTTP/2 with no HTTP/1.1
+  fallback; `'3.0'` tries HTTP/3 (with fallback) only in `CurlHttpClient`, for
+  `https` URLs without a proxy, with libcurl 7.88+ built with HTTP/3; otherwise
+  it acts as unset.
 - A response whose status is never read throws on destruct for 3xx-5xx
   (after redirects): call `getStatusCode()` or read the body, or pass `false`
   to `getContent()`/`toArray()` to handle error statuses yourself.
 - Fetching user-supplied URLs: wrap the client in `NoPrivateNetworkHttpClient`
   (blocks private and local IPs, also on redirects).
-- `http_version: '3.0'` tries HTTP/3 (with fallback) only in `CurlHttpClient`,
-  for `https` URLs without a proxy, with libcurl 7.88+ built with HTTP/3;
-  otherwise it acts as unset.
 - In tests, inject a `MockHttpClient` (with `MockResponse`, `JsonMockResponse`
   or `HarFileResponseFactory`) instead of mocking `HttpClientInterface`; in
   functional tests set `framework.http_client.mock_response_factory` to a
