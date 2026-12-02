@@ -79,7 +79,9 @@ third-party library only when none fits, and say so.
   parameter.
 - Read request data from `$request->query`, `->request` (body) or `->attributes`
   (not `$request->get()`, deprecated); on PHP 8.4, multipart PUT/PATCH/DELETE/QUERY
-  bodies also fill `->request` and `->files`.
+  bodies also fill `->request` and `->files`. `getInt()`/`getBoolean()` throw on
+  a value that doesn't convert (`?page=abc`): 400 on `query`, `request` and
+  `cookies`.
 - `QUERY` requests are safe and cacheable; HttpCache keys them by URI and body.
 - Controllers that don't extend `AbstractController` take its helpers from
   `ControllerHelper`: `#[AutowireMethodOf(ControllerHelper::class)] private \Closure $render`.
