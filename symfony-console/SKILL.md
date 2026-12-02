@@ -14,6 +14,9 @@ description: "Console commands with symfony/console - invokable #[AsCommand] cla
 - `name`, `description`, `help`, `usages`, `aliases` and `hidden` go in
   `#[AsCommand]` (keeps the command lazy), not in `configure()`. Options the
   code reads from `InputInterface` go in `options: [new InputOption(...)]`.
+  In `help`, `%command.invocation%` renders the shell line that runs the
+  command, including the Symfony CLI launcher (`symfony console app:x`,
+  `bin/console app:x`).
 - Commands start with the `framework.default_locale` locale, not php.ini's
   `intl.default_locale`.
 - Never `exit()`: return the exit code.
@@ -68,6 +71,12 @@ final class ExportOrdersCommand
   takes a path, or an image pasted in terminals that support it
   (`isTempFile()`, `move()`, `getMimeType()`). `InputFile ...$files` or an
   `array` with `@param InputFile[]` takes several.
+- A wrapper that forwards its trailing arguments extends `Command` and calls
+  `$this->getDefinition()->setIgnoreExtraArguments()` in `configure()`:
+  parsing stops at the first extra argument instead of throwing
+  `UnexpectedArgumentException` (options before it are still parsed), and
+  `$input->getUnparsedTokens()` (`ArgvInput`/`ArrayInput`) returns it and
+  every token after it.
 
 ## Value resolvers
 
