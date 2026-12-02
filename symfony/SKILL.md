@@ -69,7 +69,8 @@ third-party library only when none fits, and say so.
 - Browser tests: JavaScript in a real browser with Panther (`testing/end_to_end.html`);
   other sites with BrowserKit's `HttpBrowser` and DomCrawler instead of Goutte.
 - Runtime: FrankenPHP worker mode works without `runtime/frankenphp-symfony`; a
-  worker restarts after `FRANKENPHP_LOOP_MAX` requests (default 500, 0 never).
+  worker restarts after `FRANKENPHP_LOOP_MAX` requests (default 500, 0 never);
+  `FRANKENPHP_RESET_KERNEL=1` gives each request a fresh kernel clone.
 
 ## Controllers and routing
 
@@ -94,7 +95,8 @@ third-party library only when none fits, and say so.
   on an action or controller class (`methods:` to limit it) rejects unsigned or
   tampered requests with 404 and expired ones with 403.
 - `#[Cache]` (HttpKernel) sets HTTP cache headers; `etag:`, `lastModified:` and
-  `if:` take expressions or closures over the controller arguments.
+  `if:` take expressions or closures (PHP 8.5)
+  `static fn (array $args, Request $request, ?object $controller)`.
 
 ## Services and configuration
 
@@ -116,6 +118,8 @@ third-party library only when none fits, and say so.
 - URLs generated outside a request (commands, workers) take their host from
   `framework.router.default_uri` (the `router.request_context.host` and `scheme`
   parameters are deprecated).
+- Env var names from the real environment may contain dots
+  (`'%env(DATABASE.PRIMARY.URL)%'`); `.env` files can't define them.
 
 ## Twig and translation
 
