@@ -21,6 +21,12 @@ framework:
   (HttpClientBundle, shipped by symfony/http-client).
 - Autowire a scoped client with `#[Target('github.client')]`; matching by
   parameter name alone is deprecated.
+- Failover: `retry_failed: { base_uris: ['https://b.example.com/'] }` on a
+  scoped client retries against these URIs in turn after `base_uri` (one per
+  retry, the last repeats; needs `base_uri` and retries enabled), with the
+  scope's options on all of them. Standalone, the retryable client must wrap
+  the scoping one: `(new RetryableHttpClient(ScopingHttpClient::forBaseUris($client,
+  $uris, $opts)))->withOptions(['base_uri' => $uris])`.
 - Repeated fields (`?tag=a&tag=b`, several files under one name): pass
   `query` or `body` as a list of single-entry arrays,
   `[['tag' => 'a'], ['tag' => 'b']]`, so allow-list forwarded user input.
@@ -71,8 +77,9 @@ from it fails without reaching the network.
 default `cache.http_client`). Sub-options: `shared` (default `true`), `max_ttl`
 (default `86400`; `null` is deprecated).
 
-- It follows the response's cache headers: only `GET`/`HEAD` without body or
-  `Range`, and a response without `max-age`, `s-maxage`, `Expires` or
+- It follows the response's cache headers: only `GET`/`HEAD` without body and
+  `QUERY` with a non-streamed body (body and `Content-Type` are part of the
+  key; a raw string body needs a `Content-Type` header), never with `Range`; a response without `max-age`, `s-maxage`, `Expires` or
   `Last-Modified` is revalidated on every request. To cache an API that sends
   no cache headers, set `extra.cache_policy` on the request (below).
 - `shared: true` skips responses to requests with an `Authorization` header
