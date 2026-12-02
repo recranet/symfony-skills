@@ -110,12 +110,19 @@ Improve one skill at a time with two agents: a writer and a reviewer.
 2. The **reviewer** checks the result without editing files: correctness per version,
    minimality (every line must be something Claude would get wrong or not know without the
    skill), missing non-obvious content, contradictions, and the description.
-3. The writer applies the findings. Then the change is committed on `7.4` and merged up,
-   with a separate alteration commit on each higher branch.
+3. The writer applies the findings and the changed skills pass the Snyk scan (below). Then
+   the change is committed on `7.4` and merged up, with a separate alteration commit on each
+   higher branch.
 4. Start a new writer and a new reviewer for the next skill, so no context carries over.
 
 Neither agent uses Claude's memory. Both work only from the repo, these rules and the
 Symfony docs.
+
+## Security scan
+
+Every changed skill is verified with Snyk before it is committed, on every branch it
+changes, so the skills are safe to install. This requires the `snyk` CLI. A skill with
+findings is not committed until they are fixed.
 
 ## Adding and removing component skills
 
