@@ -79,6 +79,10 @@ public function edit(Post $post): Response
   handlers: `oidc` (`algorithms: [...]`, `keyset`, or `discovery`;
   `algorithm`/`key` are deprecated), `oidc_user_info`, `cas`, `oauth2`
   (introspection).
+- `security:oidc:generate-token <user>` signs a test JWT for an `oidc` handler
+  whose `keyset` holds the private key (not `discovery`); options `--firewall`
+  and `--algorithm` (when several), `--issuer`, `--ttl=<seconds>`,
+  `--not-before=<strtotime>`.
 - `expose_security_errors`: `none` (default, hides unknown users and account
   status), `account_status` (shows `AccountStatusException` messages), `all`.
   `hide_user_not_found` is deprecated (`true` = `none`, `false` = `all`).
