@@ -76,6 +76,6 @@ final class DefaultSchedule implements ScheduleProviderInterface
   app's `event_dispatcher` it runs for the messages of every schedule.
   `PreRunEvent::shouldCancel(true)` skips the message, `FailureEvent::shouldIgnore(true)`
   swallows the error.
-- `debug:scheduler` lists the next runs.
+- `debug:scheduler` lists the next runs (`--sort` orders them by date).
 
 https://symfony.com/doc/8.1/scheduler.html
