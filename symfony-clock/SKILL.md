@@ -57,7 +57,8 @@ final class SubscriptionTest extends KernelTestCase
 
 - `mockTime()` replaces the global clock with a `MockClock` (also in a plain
   `TestCase`) and the trait restores it after each test. Without an argument
-  it freezes the current time.
+  it freezes the current time. Messenger's `DelayStamp::delayFor()`/
+  `delayUntil()` and `RedeliveryStamp` follow it too.
 - `MockClock::sleep()` only moves the clock; `MockClock::modify('+1 month')`
   also works.
 - `new MockClock(...)` and a bare `mockTime()` are in UTC unless given a
