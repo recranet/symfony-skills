@@ -35,9 +35,10 @@ symfony-notifier, the test database schema in symfony-doctrine.
   last request without consuming them: assert before `followRedirect()`.
 - `loginUser($user, 'firewall')` stores the token in the session. On a
   stateless firewall it authenticates only the first request (the token sits
-  in the token storage until the kernel resets): send the credentials (e.g.
-  an `HTTP_AUTHORIZATION` server parameter) with each request instead. Stateless
-  `access_token` firewalls are the exception: the client sends the token with
+  in the token storage until the kernel resets): send the fixture user's test
+  credentials (e.g. an `HTTP_AUTHORIZATION` server parameter) with each request
+  instead. Stateless `access_token` firewalls are the exception: the client
+  sends the token `loginUser()` created with
   each request (any token handler; the user must exist in the firewall's user
   provider, if the firewall has one; token attributes such as
   `AccessTokenAuthenticator::SCOPE_ATTRIBUTE` go in the third argument).
@@ -46,9 +47,11 @@ symfony-notifier, the test database schema in symfony-doctrine.
   unless `framework.session.cookie_domain` is set.
 - Failed response assertions omit the response body; pass `verbose: true` to
   see it.
-- `$client->sendWebhook($type, $event, $payload)` posts a webhook signed as its
-  `webhook.routing` entry expects (generic request parser only; pass a
-  `$secret` to test a rejection). `assertWebhookSent($url, $event, $payload)`
+- `$client->sendWebhook($type, $event, $payload)` posts a webhook signed with
+  the secret its `webhook.routing` entry has in the test environment (generic
+  request parser only); the test never reads or passes it. To test a rejection,
+  pass any wrong value as the fourth argument (`'wrong'`).
+  `assertWebhookSent($url, $event, $payload)`
   and `assertWebhookCount()` check those sent through `webhook.transport`.
 - With `framework.test`, password hashers default to the lowest bcrypt/argon2
   costs and `NotCompromisedPassword` accepts every password (unless
