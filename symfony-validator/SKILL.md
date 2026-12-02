@@ -14,10 +14,13 @@ description: "Validate data with symfony/validator - constraint attributes, cust
   `http://localhost`.
 - Lesser-known built-ins: `WordCount`, `Week`, `Charset`, `MacAddress`,
   `Yaml`, `Twig` (Twig bridge),
-  `Unique(fields: [...])`, `When` (expression or closure, with `otherwise:`),
+  `Unique(fields: [...])` (array keys or object properties/getters; getters
+  need symfony/property-access), `When` (expression or closure, with `otherwise:`),
   `Video` (needs the `ffprobe` binary and symfony/process), `Xml`
   (`schemaPath:` for an XSD), `Audio` (like `Video`), `Cron` (needs
-  dragonmantank/cron-expression).
+  dragonmantank/cron-expression; `mode:` `Cron::MODE_ALIASES` (default)
+  accepts `@daily`, `MODE_STANDARD` rejects it, only `MODE_HASHED` accepts
+  `#`: Scheduler's hashed syntax and `1#2` nth weekdays).
 - On an SVG, `Image` reads the size from `width`/`height` or `viewBox` and
   checks only the ratio and `allow*` options; width, height and pixel limits
   are ignored, and `detectCorrupted` (GD) rejects every SVG.
