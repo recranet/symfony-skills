@@ -1,6 +1,6 @@
 ---
 name: symfony-ddev
-description: Run shell commands in a Symfony project that has .ddev/config.yaml - bin/console, symfony lsp:check, composer, php, phpunit, Doctrine migrations, Messenger workers - inside the ddev web container, or add services, catch mail or profile in a ddev project (Mailpit, Redis, RabbitMQ, Elasticsearch, Gotenberg add-ons, XHGui). Use before running any command in a Symfony project with .ddev/config.yaml, instead of running php, composer or bin/console on the host.
+description: Run shell commands in a Symfony project that has .ddev/config.yaml - bin/console, symfony lsp:check, composer, php, phpunit, Doctrine migrations, Messenger workers - inside the ddev web container, or run a git worktree as its own ddev project, add services, catch mail or profile in a ddev project (Mailpit, Redis, RabbitMQ, Elasticsearch, Gotenberg add-ons, XHGui). Use before running any command in a Symfony project with .ddev/config.yaml, instead of running php, composer or bin/console on the host.
 ---
 
 # Symfony with ddev
@@ -52,6 +52,23 @@ repository.)
 
 Git and file edits stay on the host. From the host (a database GUI), connect
 to `localhost` on the port from `ddev describe`.
+
+## Git worktrees
+
+A worktree inside a registered project (such as `.claude/worktrees/<name>`)
+needs to be registered itself: until then, ddev commands there can act on the
+outer project. Check with `ddev list`.
+
+- Use the project's own worktree command in `.ddev/commands/host/` if it has one.
+- Otherwise give the worktree a unique `name` in `.ddev/config.local.yaml` first,
+  then run `ddev start` and answer `y` to "Use the nested project?". That
+  registers it.
+- Never use `ddev start -y` for this: it skips the question and starts the outer
+  project.
+- In a host command, find the worktree with `git rev-parse --show-toplevel`:
+  `DDEV_APPROOT` is the outer project until the worktree is registered.
+- Remove the stack with `ddev delete -Oy`, only once `ddev list` shows the
+  worktree.
 
 ## Managed `.env.local`
 
